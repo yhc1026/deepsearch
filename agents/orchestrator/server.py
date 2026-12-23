@@ -8,6 +8,7 @@ WebSocket 长连接。HTTP 接口只做轻量调度，真正的 DeepAgents 执�
 
 import asyncio
 import logging
+import os
 import shutil
 import uuid
 from contextlib import asynccontextmanager
@@ -60,12 +61,15 @@ app = FastAPI(title="DeepAgents API", lifespan=lifespan)
 # 保存 thread_id -> 后台 Agent 任务，用于同一会话任务替换和主动取消
 active_tasks: dict[str, asyncio.Task] = {}
 
+# 数据根目录：默认项目根目录；容器化部署时通过 DATA_ROOT 指向挂载的共享卷（RWX PVC）
+data_root = Path(os.getenv("DATA_ROOT", str(project_root))).resolve()
+
 # output 保存每个会话最终工作区，前端只允许从这里浏览和下载生成文件
-output_dir = project_root / "output"
+output_dir = data_root / "output"
 output_dir.mkdir(exist_ok=True)
 
 # updated 暂存用户上传文件，run_deep_agent 启动时会复制到对应 output/session_xxx
-updated_dir = project_root / "updated"
+updated_dir = data_root / "updated"
 updated_dir.mkdir(exist_ok=True)
 
 # 教学项目通常前后端分别本地启动，这里放开跨域以便 Vite 页面直接调用 API
@@ -76,6 +80,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/health")
+async def health_check():
+    """存活/就绪探针端点（与子智能体 A2A 服务的 /health 保持一致）。"""
+    return {"status": "ok"}
 
 
 class TaskRequest(BaseModel):

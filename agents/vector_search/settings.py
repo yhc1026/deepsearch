@@ -16,8 +16,13 @@ EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY") or os.getenv("API_KEY")
 EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL") or os.getenv("BASE_URL")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-large")
 
-# ChromaDB 持久化目录
+# ChromaDB 持久化目录（内嵌模式使用）
 CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", "./chroma_db")
+
+# ChromaDB 部署形态：设置 CHROMA_HOST 后使用外部 server（HTTP client），
+# 未设置时保持内嵌 PersistentClient，本地单机开发流程不变
+CHROMA_HOST = os.getenv("CHROMA_HOST", "")
+CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
 
 # 检索参数
 # 粗排召回数：dense + BM25 经 RRF 融合后，每路返回 top K 个 chunk

@@ -1,0 +1,400 @@
+# DeepSearch Agent 服务部署（8 个 Deployment，共用镜像 deepsearch-agents:1.0.0）
+# 镜像先按项目根 Dockerfile 构建，再 `minikube image load` 导入集群
+# 运行时通过 AGENT_APP / AGENT_PORT 选择启动目标，A2A_BASE_URL 声明本服务对外广播地址
+# 中间件（MySQL 3307 / ChromaDB 8001）在集群外宿主机，经 host.minikube.internal 访问
+
+# ── 主智能体（Orchestrator）：REST + WebSocket 入口 ──────────────────
+# 暂限单副本：WS 会话与 monitor 推送在进程内，扩副本需先改造推送链路
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orchestrator
+  template:
+    metadata:
+      labels:
+        app: orchestrator
+    spec:
+      containers:
+        - name: orchestrator
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.orchestrator.server:app
+            - name: AGENT_PORT
+              value: "8000"
+            - name: A2A_BASE_URL
+              value: http://orchestrator:8000
+            - name: DATA_ROOT
+              value: /data
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          volumeMounts:
+            - name: session-files
+              mountPath: /data
+      volumes:
+        - name: session-files
+          persistentVolumeClaim:
+            claimName: session-files
+---
+# ── 网络搜索 Agent（Tavily，无状态，可扩副本）────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: network-search
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: network-search
+  template:
+    metadata:
+      labels:
+        app: network-search
+    spec:
+      containers:
+        - name: network-search
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.network_search.server:app
+            - name: AGENT_PORT
+              value: "8001"
+            - name: A2A_BASE_URL
+              value: http://network-search:8001
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8001
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+# ── MySQL MCP Server（database_query 的依赖，提供 Streamable HTTP 工具）─
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-mcp
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql-mcp
+  template:
+    metadata:
+      labels:
+        app: mysql-mcp
+    spec:
+      containers:
+        - name: mysql-mcp
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.database_query.mcp_server:http_app
+            - name: AGENT_PORT
+              value: "8100"
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8100
+          readinessProbe:
+            tcpSocket:
+              port: 8100
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+# ── 数据库查询 Agent（MySQL + MCP client）───────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: database-query
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: database-query
+  template:
+    metadata:
+      labels:
+        app: database-query
+    spec:
+      containers:
+        - name: database-query
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.database_query.server:app
+            - name: AGENT_PORT
+              value: "8002"
+            - name: A2A_BASE_URL
+              value: http://database-query:8002
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8002
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+# ── 向量检索 Agent（ChromaDB HTTP client → 宿主机 server）────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vector-search
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vector-search
+  template:
+    metadata:
+      labels:
+        app: vector-search
+    spec:
+      containers:
+        - name: vector-search
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.vector_search.server:app
+            - name: AGENT_PORT
+              value: "8004"
+            - name: A2A_BASE_URL
+              value: http://vector-search:8004
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8004
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+# ── 长期记忆 Agent（复用 vector_store → 宿主机 ChromaDB server）──────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memory-agent
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memory-agent
+  template:
+    metadata:
+      labels:
+        app: memory-agent
+    spec:
+      containers:
+        - name: memory-agent
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.memory_agent.server:app
+            - name: AGENT_PORT
+              value: "8005"
+            - name: A2A_BASE_URL
+              value: http://memory-agent:8005
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8005
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8005
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+# ── 文档撰写 Agent（写产物到 session_dir，与 orchestrator 共享 RWX PVC）─
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: document-writer
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: document-writer
+  template:
+    metadata:
+      labels:
+        app: document-writer
+    spec:
+      containers:
+        - name: document-writer
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_APP
+              value: agents.document_writer.server:app
+            - name: AGENT_PORT
+              value: "8006"
+            - name: A2A_BASE_URL
+              value: http://document-writer:8006
+            - name: DATA_ROOT
+              value: /data
+            - name: DOCUMENT_OUTPUT_DIR
+              value: /data/output
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          ports:
+            - containerPort: 8006
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8006
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          volumeMounts:
+            - name: session-files
+              mountPath: /data
+      volumes:
+        - name: session-files
+          persistentVolumeClaim:
+            claimName: session-files
+---
+# ── 异步摘要 Agent（常驻循环，每 24h 扫描 MySQL 渐进式生成会话摘要）──
+# 无 HTTP 端点，无探针；进程崩溃由 Deployment 自动重启
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: summary-agent
+  namespace: deepsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: summary-agent
+  template:
+    metadata:
+      labels:
+        app: summary-agent
+    spec:
+      containers:
+        - name: summary-agent
+          image: deepsearch-agents:1.0.0
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "exec /app/.venv/bin/python -m agents.backend.summary_agent.server"]
+          envFrom:
+            - configMapRef:
+                name: deepsearch-config
+            - secretRef:
+                name: deepsearch-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

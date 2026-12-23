@@ -119,22 +119,3 @@ def read_file_content(
 
     except Exception as e:
         return f"读取文件出错: {str(e)}"
-
-
-if __name__ == "__main__":
-    # 本地调试入口：直接运行本文件可验证 Markdown、PDF 等上传文件读取效果
-    def get_session_context():
-        return "./examples/test_docs"
-
-    md_path = "sub_dir/测试文件.md"
-    pdf_path = "sub_dir/测试文件.pdf"
-
-    result = read_file_content.invoke({"filename": md_path})
-    print("===== 读取MD文件结果 =====")
-    print(result)
-
-    result_pdf = read_file_content.invoke(
-        {"filename": pdf_path, "instruction": "提取PDF文字"}
-    )
-    print("\n===== 读取PDF文件结果 =====")
-    print(result_pdf)

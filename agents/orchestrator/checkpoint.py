@@ -13,6 +13,7 @@ DAG 执行断点续跑模块
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -21,8 +22,11 @@ import aiosqlite
 
 from agents.orchestrator.planner import Plan
 
+# 数据根目录：默认项目根目录；容器化部署时通过 DATA_ROOT 指向挂载的共享卷（RWX PVC）
+_DATA_ROOT = Path(os.getenv("DATA_ROOT", str(Path(__file__).parents[2])))
+
 # 放在 output 之外，避免被前端的 /api/files、/api/download 暴露
-_DB_PATH = Path(__file__).parents[2] / "checkpoints" / "checkpoints.db"
+_DB_PATH = _DATA_ROOT / "checkpoints" / "checkpoints.db"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS checkpoints (

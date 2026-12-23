@@ -337,7 +337,7 @@ def _extract_result_from_messages(messages: list) -> tuple[str, str, Optional[fl
             content = ai_content or final_ai
             return ai_code, content, last_tool_score
 
-    # 2. 回退到工具信封 code（向量/ragflow 的确定性判定）
+    # 2. 回退到工具信封 code（向量检索等子智能体的确定性判定）
     if last_tool_code is not None:
         content = final_ai or ("\n\n".join(tool_bodies))
         if not content:

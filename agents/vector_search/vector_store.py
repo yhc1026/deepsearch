@@ -21,7 +21,7 @@ import chromadb
 from chromadb.config import Settings as ChromaSettings
 
 from .embedding import embed, embed_query
-from .settings import CHROMA_PERSIST_DIR
+from .settings import CHROMA_HOST, CHROMA_PERSIST_DIR, CHROMA_PORT
 
 # ---------------------------------------------------------------------------
 # 中文 / 英文关键词分词
@@ -127,6 +127,15 @@ class VectorStore:
     """
 
     def __init__(self, persist_dir: str | None = None) -> None:
+        if CHROMA_HOST:
+            # 外部 ChromaDB server（HTTP）：K8s/独立容器部署形态，数据由 server 持有
+            self._client = chromadb.HttpClient(
+                host=CHROMA_HOST,
+                port=CHROMA_PORT,
+                settings=ChromaSettings(anonymized_telemetry=False),
+            )
+            return
+
         if persist_dir is None:
             persist_dir = CHROMA_PERSIST_DIR
         # 支持相对路径：转为相对于项目根目录

@@ -7,6 +7,8 @@
 启动方式: uv run uvicorn agents.network_search.server:app --port 8001
 """
 
+import os
+
 from shared.A2A_base_service import A2AAgentService
 from shared.prompts import sub_agents_content
 from agents.network_search.tavily_tool import internet_search
@@ -19,7 +21,8 @@ service = A2AAgentService(
     tools=[internet_search],
     system_prompt=tavily_config["system_prompt"],
     skills_dir=tavily_config.get("skills_dir"),
-    base_url="http://localhost:8001",
+    # 对外广播地址（Agent Card 发现用）：容器化部署时通过 A2A_BASE_URL 覆盖为集群内 DNS
+    base_url=os.getenv("A2A_BASE_URL", "http://localhost:8001"),
 )
 
 service.create_agent()

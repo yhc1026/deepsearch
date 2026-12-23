@@ -9,7 +9,7 @@ ContextVar 是协程级上下文变量，可避免多个并发请求串台。
 """
 
 from contextvars import ContextVar, Token
-from typing import Any, Optional
+from typing import Any
 
 _request_meta_ctx: ContextVar[dict[str, Any]] = ContextVar(
     "request_metadata",

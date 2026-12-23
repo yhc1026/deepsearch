@@ -5,8 +5,8 @@ MySQL MCP Server (MCP 2.0 / Streamable HTTP + stdio)
 工具定义从 mcp_tools.yaml 动态加载，修改配置后重启即可增减工具。
 
 启动方式:
-  独立 HTTP 服务（生产）: uv run uvicorn app.mcp.mysql_mcp_server:http_app --port 8100
-  stdio 模式（本地测试）: uv run python -m app.mcp.mysql_mcp_server
+  独立 HTTP 服务（生产）: uv run uvicorn agents.database_query.mcp_server:http_app --port 8100
+  stdio 模式（本地测试）: uv run python -m agents.database_query.mcp_server
 """
 
 import asyncio

@@ -46,9 +46,6 @@ database-query = [
     "mcp>=1.0.0",
     "mysql-connector-python>=8.0.0",
 ]
-ragflow = [
-    "ragflow-sdk>=0.1.0",
-]
 vector-search = [
     "chromadb>=0.5.0",
 ]

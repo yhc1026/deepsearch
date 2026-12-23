@@ -1,26 +1,16 @@
 # See http://help.github.com/ignore-files/ for more about ignoring files.
 
-# compiled output
-/dist
-/tmp
-app/output
-app/updated
-/out-tsc
-# Only exists if Bazel was run
-/bazel-out
-
 # dependencies
-/node_modules
+node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 .pnpm-store/
 .npm-cache
-.angular/
 
 # Vendored third-party source (deployed separately)
-/ragflow/
 /docs/
+
 # Python
 .venv/
 .uv-cache/
@@ -28,6 +18,8 @@ venv/
 env/
 .env
 docker/.env
+# 部署密钥：真实值文件不入库，只提交 example 模板
+deploy/k8s/02-secret.yaml
 output/
 updated/
 chroma_db/
@@ -38,7 +30,6 @@ checkpoints/
 __pycache__/
 *.py[cod]
 *$py.class
-*.pyc
 
 # profiling files
 chrome-profiler-events*.json
@@ -67,7 +58,6 @@ speed-measure-plugin*.json
 .mypy_cache/
 .ruff_cache/
 *.log
-/.angular/cache
 /.sass-cache
 /connect.lock
 /coverage

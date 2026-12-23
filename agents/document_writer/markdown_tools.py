@@ -74,27 +74,3 @@ def generate_markdown(
     except Exception as e:
         logger.error(f"文件写入失败: {e}")
         return f"生成Markdown文件失败: {str(e)}"
-
-
-if __name__ == "__main__":
-    # 本地调试入口：直接运行本文件可验证 Markdown 写入和路径解析效果
-    def get_session_context():
-        return "./examples/test_docs"
-
-    test_content = "# 测试文档\n这是 Markdown 生成工具的本地测试内容"
-    test_filename = "测试文件"
-    test_path = "sub_dir"
-
-    print("===== 开始测试：Markdown 文件生成 =====")
-    result = generate_markdown.invoke(
-        {"content": test_content, "filename": test_filename, "path": test_path}
-    )
-
-    print(f"\n调用结果：{result}")
-    if "已成功生成" in result:
-        file_path = Path(result.split("'")[1])
-        if file_path.exists():
-            exists_text = "存在"
-        else:
-            exists_text = "不存在"
-        print(f"验证结果：文件 {file_path} {exists_text}")

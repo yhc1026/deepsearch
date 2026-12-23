@@ -1,0 +1,29 @@
+# 入口：deepsearch.local → frontend（静态资源 + /api /ws 反代到 orchestrator）
+# 超时与体积注解原因：
+#   - 任务执行分钟级、A2A 同步调用 120s，读/写超时放大到 1h，避免长任务被切断
+#   - WS 由 ingress-nginx 原生透传 Upgrade 头，frontend nginx 内再补一层协议升级
+#   - 附件上传上限 100m（与 frontend nginx.conf 的 client_max_body_size 一致）
+#
+# 使用前：minikube addons enable ingress，并把 <minikube ip> deepsearch.local 写入 hosts
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: deepsearch
+  namespace: deepsearch
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: deepsearch.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

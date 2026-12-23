@@ -1,10 +1,14 @@
 """
 A2A Agent 工具模块（官方 a2a-sdk）
 
-为主智能体提供 3 个 LangChain 工具，每个工具封装对远程子智能体服务的调用。
+为主智能体提供 4 个 LangChain 工具，每个工具封装对远程子智能体服务的调用。
 通过 A2ACardResolver 自动发现子智能体，发送同步 message/send 请求，
 从返回 Message 的 DataPart 中重建标准业务信封 JSON：{"code":"HIT|MISS|ERROR","content":"..."}
 """
+
+from __future__ import annotations
+
+import os
 
 from a2a.client import ClientCallContext, ClientConfig, ClientFactory
 from a2a.helpers.proto_helpers import (
@@ -23,13 +27,14 @@ from shared.token_usage import add_usage
 
 from agents.orchestrator.context import get_session_context
 
+# 子智能体服务地址：默认单机部署指向 localhost；
+# 容器化/K8s 部署时通过环境变量覆盖为集群内 Service DNS（见 deploy/k8s/01-configmap.yaml）
 SUBAGENT_URLS = {
-    "network_search": "http://localhost:8001",
-    "database_query": "http://localhost:8002",
-    # "ragflow": "http://localhost:8003",  # TODO: 取消注释以启用 RAGFlow
-    "vector_search": "http://localhost:8004",
-    "memory_agent": "http://localhost:8005",
-    "document_writer": "http://localhost:8006",
+    "network_search": os.getenv("SUBAGENT_NETWORK_SEARCH_URL", "http://localhost:8001"),
+    "database_query": os.getenv("SUBAGENT_DATABASE_QUERY_URL", "http://localhost:8002"),
+    "vector_search": os.getenv("SUBAGENT_VECTOR_SEARCH_URL", "http://localhost:8004"),
+    "memory_agent": os.getenv("SUBAGENT_MEMORY_AGENT_URL", "http://localhost:8005"),
+    "document_writer": os.getenv("SUBAGENT_DOCUMENT_WRITER_URL", "http://localhost:8006"),
 }
 
 TIMEOUT_SECONDS = 120
@@ -127,20 +132,6 @@ async def call_database_query(query: str) -> str:
     """
     return await _call_subagent("database_query", query, "A2A-数据库查询助手")
 
-
-# @tool
-# async def call_ragflow_query(query: str) -> str:
-#     """调用RAGFlow助手，查询企业内部私有知识库中的非结构化文档。
-#
-#     重要：传入的 query 必须是自包含的完整问题。你需要先对用户的原始问题进行重写:
-#     - 明确要检索的知识领域和主题
-#     - 消解指代和简称
-#     - 复杂问题分解为多角度查询
-#
-#     适用场景：PDF、白皮书、研报、制度文件、产品资料等内部文档的知识检索。
-#     """
-#     return await _call_subagent("ragflow", query, "A2A-RAGFlow助手")
-# TODO: 取消注释以上代码块以启用 RAGFlow
 
 @tool
 async def call_vector_search(query: str, collection: str = "default") -> str:

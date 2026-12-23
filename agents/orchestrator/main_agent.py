@@ -10,7 +10,7 @@ Phase 3 - 汇总 (Synthesize): LLM 整合各步骤结果 → 生成最终答案�
 三个专家子智能体已拆分为独立进程（A2A 服务）：
 - port 8001: 网络搜索服务  (call_network_search)
 - port 8002: 数据库查询服务 (call_database_query)
-- port 8003: RAGFlow 知识库  (call_ragflow_query)
+- port 8004: 向量检索服务  (call_vector_search)
 
 关键保证：
 - 计划的 depends_on 字段声明步骤依赖关系
@@ -21,6 +21,7 @@ Phase 3 - 汇总 (Synthesize): LLM 整合各步骤结果 → 生成最终答案�
 
 import asyncio
 import logging
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -52,13 +53,15 @@ from agents.orchestrator.memory_client import recall_memories, schedule_memory_e
 from shared.agent_result import HIT
 from shared.monitor import monitor
 
-project_root_path = Path(__file__).parents[2].resolve()
+# 数据根目录：默认项目根目录；容器化部署时通过 DATA_ROOT 指向挂载的共享卷（RWX PVC）
+project_root_path = Path(
+    os.getenv("DATA_ROOT", str(Path(__file__).parents[2].resolve()))
+).resolve()
 
 # 工具名简写，打印更短
 _TOOL_ABBREV = {
     "call_network_search":  "网络搜索",
     "call_database_query":  "数据库",
-    # "call_ragflow_query":   "RAGFlow",  # TODO: 取消注释以启用 RAGFlow
     "call_vector_search":   "向量检索",
     "call_document_writer": "文档撰写",
     "read_file_content":    "读附件",
@@ -424,7 +427,7 @@ async def _synthesize(
     # 纯问答场景：用 LLM 整合所有信息获取结果
     info_steps = [
         s for s in plan.steps
-        if s.tool in ("call_network_search", "call_database_query", "call_vector_search")  # call_ragflow_query 已禁用
+        if s.tool in ("call_network_search", "call_database_query", "call_vector_search")
     ]
 
     if not info_steps:

@@ -1,0 +1,19 @@
+# 会话文件共享盘（RWX）：
+#   orchestrator 写 output/session_xxx、updated/、checkpoints/
+#   document-writer 通过 A2A metadata 拿到 session_dir 绝对路径后写产物文件
+# 两个 Pod 挂同一 PVC 才能跨 Pod 共享会话文件（本次评审确认的方案）
+#
+# storageClass 说明：minikube 默认 standard（hostPath）支持 RWX；
+# 换云厂商集群时改为对应支持 RWX 的 storageClass（如阿里云 nas、EFS 等）
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: session-files
+  namespace: deepsearch
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi

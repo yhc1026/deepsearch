@@ -29,11 +29,14 @@ def resolve_path(filename: str, session_dir: Optional[str] = None) -> str:
             path_str = str(path).replace("\\", "/")
             break
 
-    # updated/ 用于存放用户上传文件，应优先按项目根目录下的真实上传路径解析
+    # updated/ 用于存放用户上传文件，应优先按真实上传根目录解析
     if "updated/" in path_str:
         idx = path_str.find("updated/")
         relative_part = path_str[idx:]
-        return str(Path(relative_part).resolve())
+        # 默认按当前工作目录解析（与原行为一致）；
+        # 容器化部署时通过 DATA_ROOT 指向挂载的共享卷
+        updated_root = os.getenv("DATA_ROOT", ".")
+        return str(Path(updated_root, relative_part).resolve())
 
     if not session_dir:
         return str(path.resolve())

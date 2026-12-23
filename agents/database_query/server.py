@@ -37,7 +37,8 @@ service = A2AAgentService(
     tools=_fallback_tools,
     system_prompt=db_config["system_prompt"],
     skills_dir=db_config.get("skills_dir"),
-    base_url="http://localhost:8002",
+    # 对外广播地址（Agent Card 发现用）：容器化部署时通过 A2A_BASE_URL 覆盖为集群内 DNS
+    base_url=os.getenv("A2A_BASE_URL", "http://localhost:8002"),
 )
 
 # 后台刷新间隔（秒），可通过环境变量调整

@@ -1,0 +1,160 @@
+# DeepSearch 容器化冒烟环境（K8s 之前的镜像验证层）
+#
+# 目的：在进入 K8s 之前，先用 docker compose 验证镜像本身可用
+# （启动命令、环境变量契约、服务间 A2A 调用、nginx 反代）
+#
+# 前置:
+#   1. 构建镜像（项目根目录）:
+#        docker build -t deepsearch-agents:1.0.0 .
+#        docker build -t deepsearch-frontend:1.0.0 frontend/
+#   2. 启动宿主机中间件:  cd docker && docker compose up -d
+#   3. 项目根目录已有 .env（提供 MODEL/API_KEY/TAVILY_API_KEY 等业务配置）
+#
+# 用法: cd deploy && docker compose -f docker-compose.smoke.yaml up -d
+# 验证:
+#   curl http://localhost:8000/health
+#   curl http://localhost:180{01,02,4,5,6}/health   (子智能体宿主机端口避开中间件)
+#   curl http://localhost:18100/mcp   (POST)
+#   浏览器打开 http://localhost:3000
+#
+# 注意：服务地址指向集群内 DNS 名（与 K8s manifests 的环境变量契约一致），
+#       MySQL/Chroma 指向宿主机 host.docker.internal；
+#       宿主机发布端口用 18xxx 段，避免与 ChromaDB(8001) 等中间件冲突
+
+name: deepsearch-smoke
+
+x-agent-env: &agent-env
+  MYSQL_HOST: host.docker.internal
+  MYSQL_PORT: "3307"
+  MYSQL_USER: root
+  MYSQL_PASSWORD: root
+  MYSQL_DATABASE: deepsearch_db
+  MYSQL_CHARSET: utf8mb4
+  MYSQL_COLLATION: utf8mb4_unicode_ci
+  MYSQL_SQL_MODE: TRADITIONAL
+  CHROMA_HOST: host.docker.internal
+  CHROMA_PORT: "8001"
+  SUBAGENT_NETWORK_SEARCH_URL: http://network-search:8001
+  SUBAGENT_DATABASE_QUERY_URL: http://database-query:8002
+  SUBAGENT_VECTOR_SEARCH_URL: http://vector-search:8004
+  SUBAGENT_MEMORY_AGENT_URL: http://memory-agent:8005
+  SUBAGENT_DOCUMENT_WRITER_URL: http://document-writer:8006
+  DATA_ROOT: /data
+
+services:
+  orchestrator:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      A2A_BASE_URL: http://orchestrator:8000
+      AGENT_APP: agents.orchestrator.server:app
+      AGENT_PORT: "8000"
+    volumes:
+      - session_files:/data
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  network-search:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      A2A_BASE_URL: http://network-search:8001
+      AGENT_APP: agents.network_search.server:app
+      AGENT_PORT: "8001"
+    ports:
+      - "18001:8001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  mysql-mcp:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      AGENT_APP: agents.database_query.mcp_server:http_app
+      AGENT_PORT: "8100"
+    ports:
+      - "18100:8100"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  database-query:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      MCP_MYSQL_SERVER_URL: http://mysql-mcp:8100/mcp
+      A2A_BASE_URL: http://database-query:8002
+      AGENT_APP: agents.database_query.server:app
+      AGENT_PORT: "8002"
+    ports:
+      - "18002:8002"
+    depends_on:
+      - mysql-mcp
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  vector-search:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      A2A_BASE_URL: http://vector-search:8004
+      AGENT_APP: agents.vector_search.server:app
+      AGENT_PORT: "8004"
+    ports:
+      - "18004:8004"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  memory-agent:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      A2A_BASE_URL: http://memory-agent:8005
+      AGENT_APP: agents.memory_agent.server:app
+      AGENT_PORT: "8005"
+    ports:
+      - "18005:8005"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  document-writer:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+      DOCUMENT_OUTPUT_DIR: /data/output
+      A2A_BASE_URL: http://document-writer:8006
+      AGENT_APP: agents.document_writer.server:app
+      AGENT_PORT: "8006"
+    volumes:
+      - session_files:/data
+    ports:
+      - "18006:8006"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  summary-agent:
+    image: deepsearch-agents:1.0.0
+    env_file: ../.env
+    environment:
+      <<: *agent-env
+    command: /app/.venv/bin/python -m agents.backend.summary_agent.server
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    image: deepsearch-frontend:1.0.0
+    ports:
+      - "3000:80"
+    depends_on:
+      - orchestrator
+
+volumes:
+  session_files:

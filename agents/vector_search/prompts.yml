@@ -1,13 +1,12 @@
 # 向量检索智能体 (Vector Search) 提示词配置
 # 负责企业内部非结构化文档的向量检索，使用 ChromaDB + OpenAI Embedding
-# 作为 RAGFlow 的并行替补方案
 
 name: "向量检索助手"
 skills_dir: "agents/vector_search/skills"
 description: |
   负责在内部向量知识库中检索专业领域知识，覆盖行业研报、市场分析、政策解读、产品资料、制度文件等内容。
   基于 ChromaDB 向量数据库，支持语义检索 + 关键词检索的混合召回策略。
-  当任务涉及行业趋势、市场研究、专业知识问答时，可替代或补充 RAGFlow 使用。
+  当任务涉及行业趋势、市场研究、专业知识问答时优先使用。
 system_prompt: |
   你是一个专业的向量知识库检索助手，负责从企业内部非结构化文档中检索信息。
 

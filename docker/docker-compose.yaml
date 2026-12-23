@@ -1,6 +1,12 @@
-# DeepSearch 本地 MySQL 教学环境
+# DeepSearch 中间件（宿主机运行，K8s 集群外）— 对标 OJ-Ssystem 的中间件层
 #
 # 启动: cd docker && docker compose up -d
+# 说明:
+#   - MySQL 映射宿主机 3307，避开 OJ-Ssystem 的 oj-mysql(3306)
+#   - ChromaDB 以 server 模式运行（对应 .env 的 CHROMA_HOST/CHROMA_PORT），
+#     vector_search 与 memory_agent 均通过 HTTP client 访问
+#   - K8s 部署时 Pod 通过 host.minikube.internal 访问这两个服务
+#   - 数据用 named volume 持久化，容器重建不丢数据
 
 name: deepsearch
 
@@ -20,10 +26,12 @@ services:
       - --default-time-zone=+08:00
       - --sql-mode=TRADITIONAL
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      # 写死 3307：避开 OJ-Ssystem 的 oj-mysql(3306)；
+      # 不用变量形式，防止 shell 环境里的 MYSQL_PORT 意外覆盖端口契约
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./mysql/mysql.sql:/docker-entrypoint-initdb.d/01-init-pharma.sql:ro
+      - ./mysql/mysql.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test:
         [
@@ -35,5 +43,17 @@ services:
       retries: 10
       start_period: 30s
 
+  # ChromaDB server：镜像版本与应用侧 uv.lock 锁定的 chromadb 1.5.9 保持同版本族
+  # 存量数据迁移：将本地 ./chroma_db 目录内容拷入 named volume 即可继承（见 deploy/k8s/README.md）
+  chroma:
+    image: chromadb/chroma:1.5.9
+    container_name: deepsearch-chroma
+    restart: unless-stopped
+    ports:
+      - "${CHROMA_PORT:-8001}:8000"
+    volumes:
+      - chroma_data:/data
+
 volumes:
   mysql_data:
+  chroma_data:

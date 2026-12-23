@@ -1,5 +1,5 @@
 # 网络搜索智能体 (Tavily) 提示词配置
-# 只处理互联网公开信息；数据库和 RAGFlow 私有知识库由其他助手负责
+# 只处理互联网公开信息；业务数据库查询由其他助手负责
 
 name: "网络搜索助手"
 skills_dir: "agents/network_search/skills"  # Skill 目录路径

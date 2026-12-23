@@ -7,6 +7,8 @@
 启动方式: uv run uvicorn agents.document_writer.server:app --port 8006
 """
 
+import os
+
 from shared.A2A_base_service import A2AAgentService
 from shared.prompts import sub_agents_content
 from agents.document_writer.markdown_tools import generate_markdown
@@ -20,7 +22,8 @@ service = A2AAgentService(
     tools=[generate_markdown, convert_md_to_pdf],
     system_prompt=doc_config["system_prompt"],
     skills_dir=doc_config.get("skills_dir"),
-    base_url="http://localhost:8006",
+    # 对外广播地址（Agent Card 发现用）：容器化部署时通过 A2A_BASE_URL 覆盖为集群内 DNS
+    base_url=os.getenv("A2A_BASE_URL", "http://localhost:8006"),
 )
 
 service.create_agent()

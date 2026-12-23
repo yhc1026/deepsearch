@@ -1,0 +1,99 @@
+# 集群内 Service（ClusterIP）：子智能体地址通过 DNS 名互相发现，
+# 与 ConfigMap 中的 SUBAGENT_*_URL / MCP_MYSQL_SERVER_URL 保持一致
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: orchestrator
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: network-search
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: network-search
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: database-query
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: database-query
+  ports:
+    - name: http
+      port: 8002
+      targetPort: 8002
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-mcp
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql-mcp
+  ports:
+    - name: http
+      port: 8100
+      targetPort: 8100
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vector-search
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: vector-search
+  ports:
+    - name: http
+      port: 8004
+      targetPort: 8004
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memory-agent
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: memory-agent
+  ports:
+    - name: http
+      port: 8005
+      targetPort: 8005
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: document-writer
+  namespace: deepsearch
+spec:
+  type: ClusterIP
+  selector:
+    app: document-writer
+  ports:
+    - name: http
+      port: 8006
+      targetPort: 8006

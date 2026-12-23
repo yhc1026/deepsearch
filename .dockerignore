@@ -1,0 +1,24 @@
+# 镜像构建上下文裁剪：前端目录不参与 Agent 镜像
+frontend/
+
+# 本地虚拟环境与运行时产物
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+chroma_db/
+output/
+updated/
+checkpoints/
+
+# 本地配置与密钥（密钥一律通过 K8s Secret / compose env_file 注入）
+.env
+
+# 部署编排与文档不进运行镜像
+deploy/
+docker/
+*.md
+.idea/
+.git/
+.pre-commit-config.yaml

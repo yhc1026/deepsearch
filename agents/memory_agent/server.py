@@ -7,6 +7,8 @@
 启动方式: uv run uvicorn agents.memory_agent.server:app --port 8005
 """
 
+import os
+
 from shared.A2A_base_service import A2AAgentService
 from shared.prompts import sub_agents_content
 from agents.memory_agent.memory_tools import (
@@ -23,7 +25,8 @@ service = A2AAgentService(
     tools=[search_memory, write_memory, delete_memory],
     system_prompt=memory_config["system_prompt"],
     skills_dir=memory_config.get("skills_dir"),
-    base_url="http://localhost:8005",
+    # 对外广播地址（Agent Card 发现用）：容器化部署时通过 A2A_BASE_URL 覆盖为集群内 DNS
+    base_url=os.getenv("A2A_BASE_URL", "http://localhost:8005"),
 )
 
 service.create_agent()
