@@ -65,7 +65,6 @@ uv run python start_services.py --reload
 |------|------|---------|
 | 8000 | 主智能体（Orchestrator） | `agents.orchestrator.server:app` |
 | 8001 | 网络搜索 Agent | `agents.network_search.server:app` |
-| 8100 | MySQL MCP Server | `agents.database_query.mcp_server:http_app` |
 | 8002 | 数据库查询 Agent | `agents.database_query.server:app` |
 | 8004 | 向量检索 Agent | `agents.vector_search.server:app` |
 | 8005 | 长期记忆 Agent | `agents.memory_agent.server:app` |
@@ -106,7 +105,7 @@ deepsearch/
 ├── agents/
 │   ├── orchestrator/           # 主智能体（planner + executor + API server + A2A 客户端）
 │   ├── network_search/         # 网络搜索 Agent（Tavily）
-│   ├── database_query/         # 数据库查询 Agent（MySQL + MCP server/client）
+│   ├── database_query/         # 数据库查询 Agent（MySQL 直连）
 │   ├── vector_search/          # 向量检索 Agent（ChromaDB 混合检索 + rerank）
 │   ├── memory_agent/           # 长期记忆 Agent（复用 vector_store）
 │   ├── document_writer/        # 文档撰写 Agent（Markdown / PDF）
@@ -140,10 +139,9 @@ CHROMA_HOST=<chroma地址> uv run uvicorn agents.vector_search.server:app --host
 
 - orchestrator 侧：`SUBAGENT_NETWORK_SEARCH_URL`、`SUBAGENT_DATABASE_QUERY_URL`、`SUBAGENT_VECTOR_SEARCH_URL`、`SUBAGENT_MEMORY_AGENT_URL`、`SUBAGENT_DOCUMENT_WRITER_URL`（默认 localhost，见 `.env.example` 末尾）
 - 各子智能体侧：`A2A_BASE_URL`（本服务对外广播地址，Agent Card 发现用）
-- database_query 侧：`MCP_MYSQL_SERVER_URL`
 
 > 依赖说明：`pyproject.toml` 的 `[project.optional-dependencies]` 是 extras（`uv sync --extra <名字>`），且核心依赖已覆盖全部基础能力，extras 只影响个别增量包，不做真正的镜像瘦身；容器化部署统一用完整依赖（见 `deploy/`）。
 
 ## K8s 容器化部署
 
-支持 minikube 容器化部署：中间件（MySQL + ChromaDB server）留在宿主机 docker compose，8 个 Agent 服务 + 前端全部进集群，镜像与 manifests 见 [`deploy/`](deploy/)，完整步骤见 [`deploy/k8s/README.md`](deploy/k8s/README.md)。
+支持 minikube 容器化部署：中间件（MySQL + ChromaDB server）留在宿主机 docker compose，7 个 Agent 服务 + 前端全部进集群，镜像与 manifests 见 [`deploy/`](deploy/)，完整步骤见 [`deploy/k8s/README.md`](deploy/k8s/README.md)。

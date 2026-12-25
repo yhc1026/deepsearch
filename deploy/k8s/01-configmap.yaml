@@ -37,6 +37,3 @@ data:
   SUBAGENT_VECTOR_SEARCH_URL: "http://vector-search:8004"
   SUBAGENT_MEMORY_AGENT_URL: "http://memory-agent:8005"
   SUBAGENT_DOCUMENT_WRITER_URL: "http://document-writer:8006"
-
-  # ── database_query → MySQL MCP Server
-  MCP_MYSQL_SERVER_URL: "http://mysql-mcp:8100/mcp"

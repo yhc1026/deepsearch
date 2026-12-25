@@ -79,7 +79,7 @@ def list_sql_tables() -> str:
                 sql = "SHOW TABLES"
                 cursor.execute(sql)
 
-                # SHOW TABLES 返回形如：[("drugs",), ("inventory",), ("sales_records",)]
+                # SHOW TABLES 返回形如：[("model_releases",), ("nasdaq_index",), ("us_stock_daily",)]
                 tables = cursor.fetchall()
                 if not tables:
                     return "没有可用的表"
@@ -197,7 +197,7 @@ if __name__ == "__main__":
     print(
         execute_sql_query.invoke(
             {
-                "query": "SELECT * FROM `drugs` dgs join sales_records srd on dgs.drug_id = srd.drug_id"
+                "query": "SELECT symbol, trade_date, close_price, pct_change FROM us_stock_daily WHERE symbol='NVDA' ORDER BY trade_date DESC LIMIT 10"
             }
         )
     )

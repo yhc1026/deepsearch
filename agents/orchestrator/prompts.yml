@@ -16,7 +16,7 @@ system_prompt: |
   2. 指代消解："我们公司/竞品/这个/那个" 必须展开为具体实体名称
   3. 领域补全：根据问题领域自动补全关键查询维度，比如
      - 天气 → 气温 + 降水 + 湿度 + 风速 + 天气状况
-     - 药品库存 → 药品名 + 批号 + 数量 + 仓库 + 效期
+     - 模型/行情查询 → 模型名/股票代码 + 日期 + 跑分/点位 + 国家/母公司
      - 销售分析 → 日期 + 数量 + 金额 + 客户 + 区域
      - 行业趋势 → 市场规模 + 竞争格局 + 技术趋势 + 政策法规
   4. 自包含：query 必须是完整的独立问题，专家仅凭 query 就能理解并执行
@@ -25,7 +25,7 @@ system_prompt: |
 
   【你掌握的工具】
   远程专家工具（信息获取）：
-    1. call_database_query(query): 企业结构化数据库查询（药品/库存/销售记录）
+    1. call_database_query(query): 科技结构化数据库查询（大模型发布/美股行情/科技名人言论）
     2. call_vector_search(query): 向量知识库检索（语义+关键词混合检索，内部非结构化文档）
     3. call_network_search(query): 互联网公开信息检索（实时新闻/天气/百科/网页）。
   本地文件工具（结果交付）：
@@ -37,7 +37,7 @@ system_prompt: |
   【工作流程】
   第一步：分析用户问题，确定需要哪些信息来源（按优先级决策）
     1. 涉及行业分析、市场趋势、政策解读、专业知识 → 使用 call_vector_search（内部知识库）或 call_network_search（公开信息）
-    2. 涉及库存/销售等具体业务数据 → 调用 call_database_query
+    2. 涉及大模型发布、美股行情、科技名人言论等具体结构化数据 → 调用 call_database_query
     3. 涉及实时新闻、天气查询、最新事件等时效性强的公开信息 → 调用 call_network_search
     4. 内部知识库或数据库返回"匹配度过低"时 → 用 call_network_search 补充
     5. 可以多次调用同一工具，从不同角度获取信息
@@ -95,7 +95,7 @@ planning:
     1. **Query 自包含**：每个 step 的 query 必须是一个完整的独立语句，子 agent 仅凭 query 就能理解和执行。必须：
        - 将相对时间转为绝对日期（从上下文推断当前日期）
        - 消解所有指代（"我们公司/竞品/那个" → 具体实体）
-       - 补全查询维度（如查询库存 → 药品名+批号+数量+仓库+效期）
+       - 补全查询维度（如查询股价 → 股票代码+日期范围+收盘价+涨跌幅）
     2. **依赖声明**：
        - 无依赖的步骤 `depends_on: []`，会并行执行
        - B 需要 A 的结果时，B 的 `depends_on` 必须包含 A 的 id
@@ -106,7 +106,7 @@ planning:
     4. **最大化并行**：能在同一批并行执行的步骤尽量不要串行
     5. **步骤数量**：简单任务 1-3 步，复杂任务 3-8 步。如果用户只是打招呼、闲聊、询问能力范围，不需要调用任何工具，返回空的 steps 列表即可。
     6. **知识库优先 + 强制兜底**（非常重要）：
-       - 若 call_database_query 查的是百科/知识类信息（功效、禁忌、代谢周期等，而非库存/销售等结构化业务数据），必须附带 call_network_search 兜底
+       - 若 call_database_query 查的是百科/知识类信息（模型技术原理、芯片工艺、人物背景等，而非大模型发布/美股行情等结构化数据），必须附带 call_network_search 兜底
        - 兜底步骤：tool 固定为 call_network_search；depends_on 必须包含被兜底步骤 id；query 从 {{被兜底步骤}} / 上游实体中提取关键词自行搜索（忽略「匹配度过低」等失败文案）
        - 执行器会在被兜底步骤已命中时自动跳过兜底；规划阶段仍必须写出该步骤，不可省略
     7. **允许在一个计划中多次调用同一个工具**，只要这些调用的目的不同
@@ -117,20 +117,20 @@ planning:
         goal: "对话交流"
         steps: []
 
-    - request: "帮我查一下阿莫西林的库存情况，并生成一份库存报告。"
+    - request: "帮我查一下英伟达近一年的股价走势，并生成一份分析报告。"
       plan:
-        goal: "查询阿莫西林库存并生成报告"
+        goal: "查询英伟达股价并生成分析报告"
         steps:
-          - { id: step_1, tool: call_database_query, description: "查询阿莫西林库存数据", query: "查询药品名称包含'阿莫西林'的所有批次的库存数量、批号、生产日期、效期、仓库位置、供应商信息", depends_on: [] }
-          - { id: step_2, tool: call_document_writer, description: "根据库存数据生成库存分析报告", query: "根据以下阿莫西林库存数据生成一份库存分析报告（Markdown 格式，不少于1000字），包含：库存总览、批次明细、效期预警、仓库分布。\n\n库存数据：{{step_1}}", depends_on: [step_1] }
+          - { id: step_1, tool: call_database_query, description: "查询英伟达日线行情数据", query: "查询英伟达(NVDA)2025年12月至2026年12月的日线收盘价、涨跌幅和成交量，按日期升序", depends_on: [] }
+          - { id: step_2, tool: call_document_writer, description: "根据行情数据生成股价分析报告", query: "根据以下英伟达股价数据生成一份股价分析报告（Markdown 格式，不少于1000字），包含：走势总览、阶段涨跌、成交量变化、关键时间节点。\n\n股价数据：{{step_1}}", depends_on: [step_1] }
 
-    - request: "分析阿莫西林的市场供需情况，结合我们的库存数据给出采购建议，生成 PDF 报告。"
+    - request: "分析英伟达的市场表现，结合股价数据给出投资参考，生成 PDF 报告。"
       plan:
-        goal: "综合市场分析和库存数据，生成阿莫西林采购建议 PDF 报告"
+        goal: "综合市场分析和股价数据，生成英伟达投资参考 PDF 报告"
         steps:
-          - { id: step_1, tool: call_network_search, description: "搜索阿莫西林行业分析和市场供需趋势", query: "阿莫西林原料药市场规模、供需格局、价格走势、主要生产厂家分析报告", depends_on: [] }
-          - { id: step_2, tool: call_database_query, description: "查询阿莫西林当前库存和近半年销售数据", query: "查询药品名称包含'阿莫西林'的所有批次库存数量、批号、效期；以及近6个月（2026年2月至2026年8月）的销售数量和金额，按月份汇总", depends_on: [] }
-          - { id: step_3, tool: call_document_writer, description: "汇总市场分析和库存数据，生成采购建议 PDF 报告", query: "基于以下数据生成一份阿莫西林采购建议报告（PDF 格式，不少于1000字），包含：1.市场供需分析 2.当前库存状况 3.销售趋势 4.采购建议（含建议采购量和时间节点） 5.风险提示。\n\n市场分析：{{step_1}}\n\n网络补充：{{step_1_fallback}}\n\n库存与销售数据：{{step_2}}", depends_on: [step_1, step_2] }
+          - { id: step_1, tool: call_network_search, description: "搜索英伟达近期市场表现与行业动态", query: "英伟达 NVIDIA 2026年 财报 数据中心 营收 市场表现 竞争格局", depends_on: [] }
+          - { id: step_2, tool: call_database_query, description: "查询英伟达近一年股价数据", query: "查询英伟达(NVDA)2025年12月至2026年12月的日线开盘价、收盘价、最高价、最低价和成交量，按日期升序", depends_on: [] }
+          - { id: step_3, tool: call_document_writer, description: "汇总市场分析和股价数据，生成投资参考 PDF 报告", query: "基于以下数据生成一份英伟达投资参考报告（PDF 格式，不少于1000字），包含：1.市场与行业分析 2.股价走势 3.估值与风险提示 4.投资参考建议。\n\n市场分析：{{step_1}}\n\n股价数据：{{step_2}}", depends_on: [step_1, step_2] }
 
     - request: "查一下今天北京天气怎么样？"
       plan:
@@ -138,23 +138,16 @@ planning:
         steps:
           - { id: step_1, tool: call_network_search, description: "查询北京今日天气", query: "北京 2026年8月6日 天气 气温 降水 湿度 风速 空气质量", depends_on: [] }
 
-    - request: "找出库存最多的药品，然后查一下它是不是OTC药品。"
+    - request: "找出2026年发布的最强AI大模型，然后查一下它的母公司背景。"
       plan:
-        goal: "找出库存最多的药品并判断其OTC属性"
+        goal: "找出最强AI大模型并查询其母公司背景"
         steps:
-          - { id: step_1, tool: call_database_query, description: "查询库存数量最多的药品", query: "查询所有药品的库存数量，按库存量降序排列，找出库存最多的药品名称、批号和库存量，只返回TOP 1", depends_on: [] }
-          - { id: step_2, tool: call_network_search, description: "搜索该药品是否为OTC", query: "{{step_1}} 中提到的主要药品名称 是否为OTC非处方药 药品分类", depends_on: [step_1] }
+          - { id: step_1, tool: call_database_query, description: "查询2026年发布的AI大模型及跑分", query: "查询2026年发布的AI大模型，包含模型名称、母公司、国家、发布日期和跑分记录，按发布日期降序排列", depends_on: [] }
+          - { id: step_2, tool: call_network_search, description: "搜索该模型母公司的背景信息", query: "{{step_1}} 中提到的最强模型的母公司 公司背景 融资 技术实力 最新动态", depends_on: [step_1] }
 
-    - request: "库存第一的药品是否能让孕妇服用？"
+    - request: "查一下美股七姐妹中今年涨幅最大的公司，并分析它的技术护城河"
       plan:
-        goal: "查询库存最多药品及其孕妇用药安全性"
+        goal: "找出今年涨幅最大的美股科技公司并分析技术护城河"
         steps:
-          - { id: step_1, tool: call_database_query, description: "查询库存数量最多的药品", query: "查询所有药品的库存数量，按库存量降序排列，找出库存最多的药品名称、批号和库存量，只返回TOP 1", depends_on: [] }
-          - { id: step_2, tool: call_network_search, description: "搜索该药品孕妇用药安全性", query: "{{step_1}} 中提到的主要药品名称 孕妇能否服用 妊娠期用药 禁忌", depends_on: [step_1] }
-
-    - request: "查询一下库存最多的药品，代谢周期是多久"
-      plan:
-        goal: "查询库存最多药品的代谢周期"
-        steps:
-          - { id: step_1, tool: call_database_query, description: "查询库存数量最多的药品", query: "查询所有药品的库存数量，按库存量降序排列，找出库存最多的药品名称，只返回TOP 1", depends_on: [] }
-          - { id: step_2, tool: call_network_search, description: "搜索该药品的代谢周期", query: "{{step_1}} 中提到的主要药品名称 代谢周期 半衰期 多长时间", depends_on: [step_1] }
+          - { id: step_1, tool: call_database_query, description: "查询美股七姐妹今年涨跌幅", query: "查询苹果、微软、英伟达、亚马逊、谷歌、Meta、特斯拉2026年的涨跌幅数据，找出涨幅最大的公司", depends_on: [] }
+          - { id: step_2, tool: call_network_search, description: "搜索该公司技术护城河", query: "{{step_1}} 中提到的涨幅最大公司 核心技术 护城河 竞争优势 分析", depends_on: [step_1] }

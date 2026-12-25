@@ -1,7 +1,7 @@
 """
 DeepSearch Agents 一键启动脚本 (单机多进程版)
 
-启动 7 个 HTTP Agent 服务 + 1 个常驻后台进程:
+启动 6 个 HTTP Agent 服务 + 1 个常驻后台进程:
   - port 8000: 主智能体 (Orchestrator + Query Rewriter)
   - port 8001: 网络搜索智能体 (Tavily)
   - port 8002: 数据库查询智能体 (MySQL)
@@ -43,8 +43,6 @@ if shutil.which("uv") is None:
 SERVICES: List[Tuple[str, str, int | None]] = [
     ("主智能体",          "agents.orchestrator.server:app",                       8000),
     ("网络搜索智能体",    "agents.network_search.server:app",              8001),
-    # MCP Server 是数据库查询智能体的依赖，必须先于它启动，避免连接竞态
-    ("MySQL MCP Server",  "agents.database_query.mcp_server:http_app", 8100),
     ("数据库查询智能体",  "agents.database_query.server:app",              8002),
     ("向量检索智能体",    "agents.vector_search.server:app",               8004),
     ("长期记忆智能体",    "agents.memory_agent.server:app",              8005),

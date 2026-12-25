@@ -31,7 +31,9 @@ services:
       - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./mysql/mysql.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./mysql/session.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./mysql/knowledge.sql:/docker-entrypoint-initdb.d/02-knowledge.sql:ro
+      - ./mysql/us_stock.sql:/docker-entrypoint-initdb.d/03-us-stock.sql:ro
     healthcheck:
       test:
         [

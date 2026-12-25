@@ -12,7 +12,7 @@ def setup_logging(level: int | str | None = None, log_startup: bool = True) -> N
     """统一配置 root logger，所有模块通过 logging.getLogger(__name__) 继承。
 
     特性：
-    - 输出到 stderr（兼容 MCP Server 的 stdout 协议约束）
+    - 输出到 stderr（与业务 stdout 输出分离，避免相互污染）
     - Windows 下强制 stderr UTF-8 编码（避免 GBK 无法编码 emoji/中文）
     - 级别优先级：LOG_LEVEL 环境变量 > 参数 > 默认 INFO
     """
@@ -53,7 +53,6 @@ def setup_logging(level: int | str | None = None, log_startup: bool = True) -> N
         "httpx2",
         "httpcore",
         "openai",
-        "mcp",
         "mysql.connector",
     ):
         logging.getLogger(noisy).setLevel(logging.WARNING)

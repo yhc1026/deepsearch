@@ -1,4 +1,4 @@
-# DeepSearch Agent 服务部署（8 个 Deployment，共用镜像 deepsearch-agents:1.0.0）
+# DeepSearch Agent 服务部署（7 个 Deployment，共用镜像 deepsearch-agents:1.0.0）
 # 镜像先按项目根 Dockerfile 构建，再 `minikube image load` 导入集群
 # 运行时通过 AGENT_APP / AGENT_PORT 选择启动目标，A2A_BASE_URL 声明本服务对外广播地址
 # 中间件（MySQL 3307 / ChromaDB 8001）在集群外宿主机，经 host.minikube.internal 访问
@@ -50,10 +50,10 @@ spec:
           resources:
             requests:
               cpu: "250m"
-              memory: "512Mi"
+              memory: "256Mi"
             limits:
               cpu: "1"
-              memory: "1Gi"
+              memory: "512Mi"
           volumeMounts:
             - name: session-files
               mountPath: /data
@@ -106,58 +106,12 @@ spec:
           resources:
             requests:
               cpu: "250m"
-              memory: "512Mi"
+              memory: "256Mi"
             limits:
               cpu: "1"
-              memory: "1Gi"
----
-# ── MySQL MCP Server（database_query 的依赖，提供 Streamable HTTP 工具）─
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: mysql-mcp
-  namespace: deepsearch
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: mysql-mcp
-  template:
-    metadata:
-      labels:
-        app: mysql-mcp
-    spec:
-      containers:
-        - name: mysql-mcp
-          image: deepsearch-agents:1.0.0
-          imagePullPolicy: IfNotPresent
-          env:
-            - name: AGENT_APP
-              value: agents.database_query.mcp_server:http_app
-            - name: AGENT_PORT
-              value: "8100"
-          envFrom:
-            - configMapRef:
-                name: deepsearch-config
-            - secretRef:
-                name: deepsearch-secrets
-          ports:
-            - containerPort: 8100
-          readinessProbe:
-            tcpSocket:
-              port: 8100
-            initialDelaySeconds: 15
-            periodSeconds: 10
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: "250m"
               memory: "512Mi"
-            limits:
-              cpu: "1"
-              memory: "1Gi"
 ---
-# ── 数据库查询 Agent（MySQL + MCP client）───────────────────────────
+# ── 数据库查询 Agent（MySQL 直连）─────────────────────────────────
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -201,10 +155,10 @@ spec:
           resources:
             requests:
               cpu: "250m"
-              memory: "512Mi"
+              memory: "256Mi"
             limits:
               cpu: "1"
-              memory: "1Gi"
+              memory: "512Mi"
 ---
 # ── 向量检索 Agent（ChromaDB HTTP client → 宿主机 server）────────────
 apiVersion: apps/v1
@@ -250,10 +204,10 @@ spec:
           resources:
             requests:
               cpu: "250m"
-              memory: "512Mi"
+              memory: "256Mi"
             limits:
               cpu: "1"
-              memory: "1Gi"
+              memory: "512Mi"
 ---
 # ── 长期记忆 Agent（复用 vector_store → 宿主机 ChromaDB server）──────
 apiVersion: apps/v1
@@ -299,10 +253,10 @@ spec:
           resources:
             requests:
               cpu: "250m"
-              memory: "512Mi"
+              memory: "256Mi"
             limits:
               cpu: "1"
-              memory: "1Gi"
+              memory: "512Mi"
 ---
 # ── 文档撰写 Agent（写产物到 session_dir，与 orchestrator 共享 RWX PVC）─
 apiVersion: apps/v1
@@ -352,10 +306,10 @@ spec:
           resources:
             requests:
               cpu: "250m"
-              memory: "512Mi"
+              memory: "256Mi"
             limits:
               cpu: "1"
-              memory: "1Gi"
+              memory: "512Mi"
           volumeMounts:
             - name: session-files
               mountPath: /data
@@ -394,7 +348,7 @@ spec:
           resources:
             requests:
               cpu: "100m"
-              memory: "256Mi"
+              memory: "128Mi"
             limits:
               cpu: "500m"
-              memory: "512Mi"
+              memory: "256Mi"

@@ -1,12 +1,8 @@
--- 用户与对话持久化（重新设计版）
--- 包含三张表，按依赖顺序创建：users → sessions → conversations
+-- DeepSearch 业务表：用户与对话持久化
+-- 三张表按依赖顺序创建：users → sessions → conversations
 --
--- 使用说明：在 deepsearch_db 库中手动执行本文件一次即可：
---   mysql -uroot -proot deepsearch_db < conssion.sql
--- 或进入 mysql 客户端后：source /path/to/conssion.sql
---
--- 注意：本文件未被 docker-entrypoint-initdb.d 自动加载（compose 只挂了 mysql.sql），
--- 重建容器后需手动重新执行。
+-- 由 docker-compose 挂载为 docker-entrypoint-initdb.d/01-init.sql，
+-- MySQL 容器首次初始化（空数据卷）时自动执行，无需手动导入。
 
 USE deepsearch_db;
 

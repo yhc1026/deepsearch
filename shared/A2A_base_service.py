@@ -250,7 +250,7 @@ class A2AAgentService:
     def build_app(self, lifespan=None, base_url: str | None = None) -> FastAPI:
         """构建 FastAPI 应用，注册官方 A2A 标准端点
 
-        lifespan 用于异步初始化（如 MCP 工具加载），在 uvicorn 事件循环中执行。
+        lifespan 用于异步初始化，在 uvicorn 事件循环中执行。
         """
         resolved_base_url = self._resolve_base_url(base_url)
         agent_card = self._build_agent_card(resolved_base_url)

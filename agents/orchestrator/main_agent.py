@@ -505,7 +505,7 @@ async def _synthesize(
 if __name__ == "__main__":
     asyncio.run(
         run_deep_agent(
-            "查一下阿莫西林的库存情况，然后从网上搜索阿莫西林的最新政策，汇总信息",
+            "查一下英伟达近一年的股价走势，然后从网上搜索英伟达的最新动态，汇总信息",
             "test_session_002",
         )
     )

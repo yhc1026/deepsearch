@@ -14,7 +14,6 @@
 # 验证:
 #   curl http://localhost:8000/health
 #   curl http://localhost:180{01,02,4,5,6}/health   (子智能体宿主机端口避开中间件)
-#   curl http://localhost:18100/mcp   (POST)
 #   浏览器打开 http://localhost:3000
 #
 # 注意：服务地址指向集群内 DNS 名（与 K8s manifests 的环境变量契约一致），
@@ -70,31 +69,16 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  mysql-mcp:
-    image: deepsearch-agents:1.0.0
-    env_file: ../.env
-    environment:
-      <<: *agent-env
-      AGENT_APP: agents.database_query.mcp_server:http_app
-      AGENT_PORT: "8100"
-    ports:
-      - "18100:8100"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-
   database-query:
     image: deepsearch-agents:1.0.0
     env_file: ../.env
     environment:
       <<: *agent-env
-      MCP_MYSQL_SERVER_URL: http://mysql-mcp:8100/mcp
       A2A_BASE_URL: http://database-query:8002
       AGENT_APP: agents.database_query.server:app
       AGENT_PORT: "8002"
     ports:
       - "18002:8002"
-    depends_on:
-      - mysql-mcp
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

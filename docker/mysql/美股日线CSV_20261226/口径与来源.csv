@@ -1,0 +1,29 @@
+﻿项目,内容,来源URL
+抓取时间,2026-12-26 01:56:39 +08,
+目标时间范围,2025-12-26 至 2026-12-26；实际取数截至接口最新可得交易日。,
+复权口径,同时保留新浪不复权原始价与前复权价；前复权用于观察分红、拆股等公司行动后的连续价格。成交量通常不随价格复权调整，本次两口径成交量一致，仍分别保留。,
+涨跌幅口径,当日收盘/上一交易日收盘-1；区间首日若有区间外前收则按该前收计算。ANT上市首日无前置收盘价，不伪造常规日涨跌幅；相对发行价涨幅单独标注。,
+缺失与异常处理,缺失值不插值、不补零；检查OHLC高低关系、负成交量、重复日期。若接口缺字段或抓取失败，在覆盖说明和运行日志中保留错误。,
+GOOGL选择,使用GOOGL（Alphabet Class A），不与GOOG（Class C）混用；二者为不同上市类别。,
+数据接口,"akshare 1.20.95；ak.stock_us_hist_sina(period='daily', adjust=''/'qfq')。",
+AAPL 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_AAPL.js
+AAPL 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/AAPL_qfq.js
+MSFT 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_MSFT.js
+MSFT 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/MSFT_qfq.js
+NVDA 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_NVDA.js
+NVDA 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/NVDA_qfq.js
+AMZN 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_AMZN.js
+AMZN 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/AMZN_qfq.js
+GOOGL 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_GOOGL.js
+GOOGL 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/GOOGL_qfq.js
+META 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_META.js
+META 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/META_qfq.js
+TSLA 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_TSLA.js
+TSLA 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/TSLA_qfq.js
+ANT 不复权日线,新浪财经历史行情接口,https://finance.sina.com.cn/us_stock/company/hisdata/klc_kl_ANT.js
+ANT 前复权日线,新浪财经前复权历史行情接口,https://finance.sina.com.cn/us_stock/company/reinstatement/ANT_qfq.js
+OpenAI融资,"2026-03-31官方称完成1,220亿美元承诺资本融资，投后估值8,520亿美元。",http://www.shturl.cc/e06eecbfe624e98b2b53ce107ea08013
+OpenAI S-1,2026-06-08官方称秘密提交S-1；未决定上市时间，未公布发行价或公开招股书。,http://www.shturl.cc/4a0284a199ecaa8f58473398202401be
+Anthropic IPO收盘,"2026-11-20官方公告：Class A发行11.27亿股，发行价83美元，毛额约935亿美元，其中约916亿美元归Anthropic；同步私募313,253,007股Class N，约260亿美元；合计约1,195亿美元。",https://www.anthropic.com/news/ipo-close
+Anthropic上市首日,Nasdaq新闻稿确认2026-11-19以ANT开始交易，开盘111.50美元；CNBC记录收盘97.17美元、成交量超过8.46亿股。,https://www.nasdaq.com/newsroom/anthropic-marks-ipo-at-nasdaq
+Anthropic首日行情交叉来源,"CNBC实时报道：开盘111.50、收盘97.17；成交量口径与新浪857,312,241股存在差异，可能为统计时点/口径差异。",https://www.cnbc.com/2026/11/19/anthropic-ipo-ant-live-updates.html

@@ -12,16 +12,16 @@
 Namespace: deepsearch
 ├── ConfigMap/Secret      → 环境变量契约（见 .env.example 的 K8s 段）
 ├── PVC session-files(RWX) → orchestrator + document-writer 共享会话文件
-├── Deployment ×8（共用镜像 deepsearch-agents:1.0.0，运行时选服务）
+├── Deployment ×7（共用镜像 deepsearch-agents:1.0.0，运行时选服务）
 │     orchestrator(8000, WS+REST, 单副本)
-│     network-search(8001)  database-query(8002)  mysql-mcp(8100)
+│     network-search(8001)  database-query(8002)
 │     vector-search(8004)   memory-agent(8005)    document-writer(8006)
 │     summary-agent(常驻循环，无 HTTP)
 ├── Deployment frontend(80) → nginx 静态资源 + /api /ws 反代 orchestrator
 └── Ingress deepsearch.local → frontend
 ```
 
-调用链：前端 → Ingress → frontend(nginx) → orchestrator → A2A 调用各子智能体；vector-search / memory-agent → 宿主机 ChromaDB；database-query → mysql-mcp → 宿主机 MySQL。
+调用链：前端 → Ingress → frontend(nginx) → orchestrator → A2A 调用各子智能体；vector-search / memory-agent → 宿主机 ChromaDB；database-query → 宿主机 MySQL。
 
 ## 前置条件
 
@@ -37,7 +37,7 @@ Namespace: deepsearch
 cd docker && docker compose up -d
 ```
 
-MySQL 首次启动自动执行 `mysql/mysql.sql` 建库；ChromaDB 数据在 named volume `deepsearch_chroma_data` 中。
+MySQL 首次启动自动执行 `mysql/session.sql`（会话/鉴权 users/sessions/conversations）建库；ChromaDB 数据在 named volume `deepsearch_chroma_data` 中。
 
 ### 2. 构建并导入镜像
 
@@ -98,7 +98,7 @@ curl http://deepsearch.local/api/...    # 前端登录/提交任务走通即全�
 
   （chroma server 就是持久化目录 + HTTP 壳，同版本族可直接继承；或用 `agents/vector_search/ingest_data.py` 重新入库）
 
-- **MySQL**：`docker/mysql/mysql.sql` 只在 named volume 首次初始化时执行；已有本地数据用 `mysqldump` 导出后导入新实例。
+- **MySQL**：`docker/mysql/session.sql` 只在 named volume 首次初始化时执行；已有本地数据用 `mysqldump` 导出后导入新实例。
 
 ## 与单机部署的关系
 
