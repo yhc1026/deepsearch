@@ -28,6 +28,7 @@ from shared.token_usage import add_usage
 from agents.orchestrator.planner import Plan, PlanStep
 from shared.monitor import monitor
 from shared.agent_result import ERROR, HIT, needs_fallback, parse_result, parse_score
+from shared.observability import report_skipped_step, step_span
 
 # =============================================================================
 # 工具注册表
@@ -214,6 +215,7 @@ class DAGExecutor:
                             f"[已跳过] 上游步骤 {step.fallback_for} 已命中(HIT)，无需兜底"
                         )
                         result_codes[step.id] = HIT
+                        report_skipped_step(step, batch_idx)
                         continue
                     print(
                         f"{WHITE}  → 调用 {step.tool} — {step.description}"
@@ -226,7 +228,7 @@ class DAGExecutor:
             if not active_steps:
                 continue
 
-            tasks = [self._execute_step(step, results) for step in active_steps]
+            tasks = [self._execute_step(step, results, batch_idx) for step in active_steps]
             batch_results = await asyncio.gather(*tasks, return_exceptions=True)
 
             for step, raw in zip(active_steps, batch_results):
@@ -302,37 +304,38 @@ class DAGExecutor:
     # 单步执行
     # ------------------------------------------------------------------
 
-    async def _execute_step(self, step: PlanStep, results: dict[str, str]) -> str:
+    async def _execute_step(self, step: PlanStep, results: dict[str, str], batch_idx: int | None = None) -> str:
         """执行单个步骤：填充模板 → LLM 重写 query → 构造工具参数 → 调用工具。"""
-        raw_query = self._fill_template(step.query, results)
+        with step_span(step, batch_index=batch_idx) as span:
+            raw_query = self._fill_template(step.query, results)
 
-        tool = self._registry.get(step.tool)
-        if tool is None:
-            raise ExecutionError(f"未知工具: {step.tool}")
+            tool = self._registry.get(step.tool)
+            if tool is None:
+                raise ExecutionError(f"未知工具: {step.tool}")
 
-        # 如果模板填充改变了 query（说明引用了上游结果），用 LLM 重写为精确查询
-        # 注意：仅信息获取工具需要重写；文档撰写工具需保留完整上游数据，不做压缩
-        has_template_refs = "{{" in step.query
-        if has_template_refs and step.tool in _A2A_TOOLS:
-            query = await self._rewrite_query(step.description, step.query, raw_query, results)
-        else:
-            query = raw_query
+            # 如果模板填充改变了 query（说明引用了上游结果），用 LLM 重写为精确查询
+            # 注意：仅信息获取工具需要重写；文档撰写工具需保留完整上游数据，不做压缩
+            has_template_refs = "{{" in step.query
+            if has_template_refs and step.tool in _A2A_TOOLS:
+                query = await self._rewrite_query(step.description, step.query, raw_query, results)
+            else:
+                query = raw_query
 
-        params = self._build_tool_params(step.tool, query)
+            params = self._build_tool_params(step.tool, query)
 
-        monitor.report_tool(
-            tool_name=step.tool,
-            args={"params": params, "step_id": step.id,
-                  "description": step.description},
-        )
+            monitor.report_tool(
+                tool_name=step.tool,
+                args={"params": params, "step_id": step.id,
+                      "description": step.description},
+            )
 
-        # LangChain BaseTool 统一使用 ainvoke，内部自动处理 sync/async
-        result = await tool.ainvoke(params)
+            # LangChain BaseTool 统一使用 ainvoke，内部自动处理 sync/async
+            result = await tool.ainvoke(params)
 
-        if result:
-            return str(result)
-        else:
-            return ""
+            raw = str(result) if result else ""
+            code, _ = parse_result(raw)
+            span.set_attribute("vision.result_code", code)
+            return raw
 
     # ------------------------------------------------------------------
     # 工具参数映射

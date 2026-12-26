@@ -10,6 +10,8 @@ import os
 from dotenv import find_dotenv, load_dotenv
 from langchain.chat_models import init_chat_model
 
+from shared.observability import VisionCallbackHandler
+
 load_dotenv(find_dotenv(), override=True)
 
 model = init_chat_model(
@@ -17,6 +19,7 @@ model = init_chat_model(
     model_provider="openai",
     api_key=os.getenv("API_KEY"),
     base_url=os.getenv("BASE_URL"),
+    callbacks=[VisionCallbackHandler()],
 )
 
 # 自定义 base_url 时 stream_usage 默认不会开启，显式打开，

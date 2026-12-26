@@ -57,3 +57,7 @@ def setup_logging(level: int | str | None = None, log_startup: bool = True) -> N
     ):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
+    from shared.observability import init_observability
+
+    init_observability()
+

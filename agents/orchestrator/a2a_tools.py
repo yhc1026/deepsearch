@@ -23,6 +23,7 @@ from langchain_core.tools import tool
 
 from shared.agent_result import ERROR, make_result, parse_result, parse_score
 from shared.monitor import monitor
+from shared.observability import inject_trace_metadata, tool_span
 from shared.token_usage import add_usage
 
 from agents.orchestrator.context import get_session_context
@@ -56,6 +57,16 @@ async def _call_subagent(
         args={"service": service_key, "query": query},
     )
 
+    metadata = inject_trace_metadata(metadata)
+    with tool_span(tool_name, {"service": service_key, "query": query}) as span:
+        result = await _send_subagent(service_key, base_url, query, metadata)
+        span.set_attribute("vision.result_preview", result[:1000])
+        return result
+
+
+async def _send_subagent(
+    service_key: str, base_url: str, query: str, metadata: dict | None
+) -> str:
     client = None
     try:
         factory = ClientFactory(ClientConfig(streaming=False))
