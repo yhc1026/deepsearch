@@ -6,13 +6,13 @@
 日频收盘点位）。无需 API key，但需要能访问外网。
 
 用法（在可联网环境）：
-    cd docker/mysql && python load_nasdaq.py            # 生成 nasdaq_data.sql
-    # 然后导入 MySQL（本机 3307 映射）：
-    #   docker exec -i deepsearch-mysql mysql -uroot -proot deepsearch_db < nasdaq_data.sql
-    # 或直接写入（需要 mysql-connector-python，项目已依赖）：
+    cd docker/postgres && python load_nasdaq.py            # 生成 nasdaq_data.sql
+    # 然后导入 PostgreSQL（本机 5433 映射）：
+    #   docker exec -i deepsearch-postgres psql -U root -d deepsearch_db < nasdaq_data.sql
+    # 或直接写入（需要 psycopg，项目已依赖）：
     #   python load_nasdaq.py --write
 
-生成的 SQL 使用 INSERT ... ON DUPLICATE KEY UPDATE，可重复执行、幂等覆盖。
+生成的 SQL 使用 INSERT ... ON CONFLICT ... DO UPDATE，可重复执行、幂等覆盖。
 """
 from __future__ import annotations
 
@@ -58,8 +58,8 @@ def build_sql(rows: list[tuple[str, str]], cutoff: str) -> list[str]:
             "INSERT INTO nasdaq_index "
             "(trade_date, close_price, source) VALUES "
             f"({sql_lit(date)}, {sql_lit(close)}, 'FRED NASDAQCOM') "
-            "ON DUPLICATE KEY UPDATE close_price = VALUES(close_price), "
-            "source = VALUES(source);"
+            "ON CONFLICT (trade_date) DO UPDATE SET close_price = EXCLUDED.close_price, "
+            "source = EXCLUDED.source;"
         )
     return out
 
@@ -72,22 +72,21 @@ def write_db(rows: list[tuple[str, str]], cutoff: str) -> int:
     from dotenv import load_dotenv
 
     load_dotenv(root / ".env")
-    import mysql.connector
+    import psycopg
 
     from agents.database_query.db_tools import get_db_config  # 复用项目连接配置
 
     kept = [(d, c) for d, c in rows if d >= cutoff]
-    with mysql.connector.connect(**get_db_config()) as cn:
+    with psycopg.connect(**get_db_config()) as cn:
         with cn.cursor() as cur:
             for date, close in kept:
                 cur.execute(
                     "INSERT INTO nasdaq_index (trade_date, close_price, source) "
                     "VALUES (%s, %s, 'FRED NASDAQCOM') "
-                    "ON DUPLICATE KEY UPDATE close_price = VALUES(close_price), "
-                    "source = VALUES(source)",
+                    "ON CONFLICT (trade_date) DO UPDATE SET close_price = EXCLUDED.close_price, "
+                    "source = EXCLUDED.source",
                     (date, close),
                 )
-        cn.commit()
     return len(kept)
 
 
@@ -100,7 +99,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser(description="加载纳斯达克近 5 年点位")
     ap.add_argument("--years", type=int, default=YEARS)
-    ap.add_argument("--write", action="store_true", help="直接写入 MySQL（需连接配置）")
+    ap.add_argument("--write", action="store_true", help="直接写入 PostgreSQL（需连接配置）")
     args = ap.parse_args()
 
     print(f"从 FRED 拉取 NASDAQCOM（近 {args.years} 年）…")
@@ -114,7 +113,7 @@ def main() -> None:
 
     if args.write:
         n = write_db(rows, cutoff)
-        print(f"已写入 MySQL：{n} 行。")
+        print(f"已写入 PostgreSQL：{n} 行。")
         return
 
     sql = build_sql(rows, cutoff)

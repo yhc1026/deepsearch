@@ -1,7 +1,7 @@
 # DeepSearch Agent 服务部署（7 个 Deployment，共用镜像 deepsearch-agents:1.0.0）
 # 镜像先按项目根 Dockerfile 构建，再 `minikube image load` 导入集群
 # 运行时通过 AGENT_APP / AGENT_PORT 选择启动目标，A2A_BASE_URL 声明本服务对外广播地址
-# 中间件（MySQL 3307 / ChromaDB 8001）在集群外宿主机，经 host.minikube.internal 访问
+# 中间件（PostgreSQL 5433 / ChromaDB 8001）在集群外宿主机，经 host.minikube.internal 访问
 
 # ── 主智能体（Orchestrator）：REST + WebSocket 入口 ──────────────────
 # 暂限单副本：WS 会话与 monitor 推送在进程内，扩副本需先改造推送链路
@@ -111,7 +111,7 @@ spec:
               cpu: "1"
               memory: "512Mi"
 ---
-# ── 数据库查询 Agent（MySQL 直连）─────────────────────────────────
+# ── 数据库查询 Agent（PostgreSQL 直连）─────────────────────────────────
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -318,7 +318,7 @@ spec:
           persistentVolumeClaim:
             claimName: session-files
 ---
-# ── 异步摘要 Agent（常驻循环，每 24h 扫描 MySQL 渐进式生成会话摘要）──
+# ── 异步摘要 Agent（常驻循环，每 24h 扫描 PostgreSQL 渐进式生成会话摘要）──
 # 无 HTTP 端点，无探针；进程崩溃由 Deployment 自动重启
 apiVersion: apps/v1
 kind: Deployment

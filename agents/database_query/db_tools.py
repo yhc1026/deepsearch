@@ -1,5 +1,5 @@
 """
-MySQL 数据库查询工具模块
+PostgreSQL 数据库查询工具模块
 
 封装数据库查询助手使用的三个 LangChain 工具：
 list_sql_tables 用于发现真实表名，get_table_data 用于预览字段和样例数据，
@@ -11,7 +11,7 @@ import os
 
 from dotenv import load_dotenv
 from langchain_core.tools import tool
-from mysql.connector import Error, connect
+import psycopg
 
 from shared.monitor import monitor
 
@@ -23,30 +23,27 @@ load_dotenv()
 # 集中读取数据库配置，后续三个工具都复用这份连接参数
 def get_db_config():
     """
-    从环境变量读取 MySQL 连接配置
+    从环境变量读取 PostgreSQL 连接配置
 
     所有数据库工具都通过此函数拿到同一份连接参数，避免每个工具重复读取环境变量
-    :return: mysql.connector.connect 可直接使用的连接参数
+    :return: psycopg.connect 可直接使用的连接参数
     """
     config = {
-        "host": os.getenv("MYSQL_HOST", "localhost"),
-        "port": int(os.getenv("MYSQL_PORT", "3306")),
-        "user": os.getenv("MYSQL_USER"),
-        "password": os.getenv("MYSQL_PASSWORD"),
-        "database": os.getenv("MYSQL_DATABASE"),
-        "charset": os.getenv("MYSQL_CHARSET", "utf8mb4"),
-        "collation": os.getenv("MYSQL_COLLATION", "utf8mb4_unicode_ci"),
+        "host": os.getenv("POSTGRES_HOST", "localhost"),
+        "port": int(os.getenv("POSTGRES_PORT", "5432")),
+        "user": os.getenv("POSTGRES_USER"),
+        "password": os.getenv("POSTGRES_PASSWORD"),
+        "dbname": os.getenv("POSTGRES_DB"),
         "autocommit": True,
-        "sql_mode": os.getenv("MYSQL_SQL_MODE", "TRADITIONAL"),
-        # 避免 MySQL 不可达时 connect 无限阻塞，导致 A2A 整条链路假死
-        "connection_timeout": int(os.getenv("MYSQL_CONNECTION_TIMEOUT", "10")),
+        # 避免数据库不可达时 connect 无限阻塞，导致 A2A 整条链路假死
+        "connect_timeout": int(os.getenv("POSTGRES_CONNECTION_TIMEOUT", "10")),
     }
 
-    # 去掉未配置的可选项，避免把 None 传给 mysql.connector 造成连接参数异常
+    # 去掉未配置的可选项，避免把 None 传给 psycopg 造成连接参数异常
     config = {k: v for k, v in config.items() if v is not None}
 
-    # user/password/database 是本教程工具能正常查询业务库的最小必要配置
-    required_keys = ["user", "password", "database"]
+    # user/password/dbname 是本教程工具能正常查询业务库的最小必要配置
+    required_keys = ["user", "password", "dbname"]
     missing_keys = [k for k in required_keys if k not in config]
     if missing_keys:
         raise ValueError(f"缺失数据库核心配置：{', '.join(missing_keys)}")
@@ -74,12 +71,15 @@ def list_sql_tables() -> str:
 
     try:
         # 使用 with 管理连接和游标，查询结束后自动释放数据库资源
-        with connect(**config) as conn:
+        with psycopg.connect(**config) as conn:
             with conn.cursor() as cursor:
-                sql = "SHOW TABLES"
+                sql = (
+                    "SELECT tablename FROM pg_tables "
+                    "WHERE schemaname = 'public' ORDER BY tablename"
+                )
                 cursor.execute(sql)
 
-                # SHOW TABLES 返回形如：[("model_releases",), ("nasdaq_index",), ("us_stock_daily",)]
+                # 返回形如：[("model_releases",), ("nasdaq_index",), ("us_stock_daily",)]
                 tables = cursor.fetchall()
                 if not tables:
                     return "没有可用的表"
@@ -87,7 +87,7 @@ def list_sql_tables() -> str:
                 # 取每个元组的第一个元素，拼成模型容易阅读的表名列表
                 table_names = [table[0] for table in tables]
                 return f"可用的表有：{', '.join(table_names)}"
-    except Error as e:
+    except psycopg.Error as e:
         return f"查询出现异常：{str(e)}"
 
 
@@ -123,7 +123,7 @@ def get_table_data(table_name) -> str:
     config = get_db_config()
 
     try:
-        with connect(**config) as conn:
+        with psycopg.connect(**config) as conn:
             with conn.cursor() as cursor:
                 sql = f"SELECT * FROM {table_name} LIMIT 100"
                 cursor.execute(sql)
@@ -139,7 +139,7 @@ def get_table_data(table_name) -> str:
                 header_str = ",".join(columns)
                 data_str = "\n".join(results)
                 return f"{header_str}\n{data_str}"
-    except Error as e:
+    except psycopg.Error as e:
         return f"查询出现异常：{str(e)}"
 
 
@@ -174,7 +174,7 @@ def execute_sql_query(query) -> str:
     config = get_db_config()
 
     try:
-        with connect(**config) as conn:
+        with psycopg.connect(**config) as conn:
             with conn.cursor() as cursor:
                 cursor.execute(query)
 
@@ -188,12 +188,12 @@ def execute_sql_query(query) -> str:
                 header_str = ",".join(columns)
                 data_str = "\n".join(results)
                 return f"{header_str}\n{data_str}"
-    except Error as e:
+    except psycopg.Error as e:
         return f"查询出现异常：{str(e)}"
 
 
 if __name__ == "__main__":
-    # 本地调试入口：直接运行本文件可验证 .env 中的 MySQL 连接配置是否可用
+    # 本地调试入口：直接运行本文件可验证 .env 中的 PostgreSQL 连接配置是否可用
     print(
         execute_sql_query.invoke(
             {

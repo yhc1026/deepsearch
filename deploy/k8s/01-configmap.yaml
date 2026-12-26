@@ -14,14 +14,11 @@ data:
   EMBEDDING_BASE_URL: "https://ws-irjpia112zrprzg9.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
   EMBEDDING_MODEL: "text-embedding-v4"
 
-  # ── MySQL（宿主机 docker compose，见 docker/docker-compose.yaml）
-  MYSQL_HOST: "host.minikube.internal"
-  MYSQL_PORT: "3307"
-  MYSQL_USER: "root"
-  MYSQL_DATABASE: "deepsearch_db"
-  MYSQL_CHARSET: "utf8mb4"
-  MYSQL_COLLATION: "utf8mb4_unicode_ci"
-  MYSQL_SQL_MODE: "TRADITIONAL"
+  # ── PostgreSQL（宿主机 docker compose，见 docker/docker-compose.yaml）
+  POSTGRES_HOST: "host.minikube.internal"
+  POSTGRES_PORT: "5433"
+  POSTGRES_USER: "root"
+  POSTGRES_DB: "deepsearch_db"
 
   # ── ChromaDB（宿主机 server 模式，见 docker/docker-compose.yaml）
   CHROMA_HOST: "host.minikube.internal"
