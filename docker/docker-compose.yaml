@@ -2,7 +2,7 @@
 #
 # 启动: cd docker && docker compose up -d
 # 说明:
-#   - MySQL 映射宿主机 3307，避开 OJ-Ssystem 的 oj-mysql(3306)
+#   - PostgreSQL 映射宿主机 5433，避开 OJ-Ssystem 的 oj-postgres(5432)
 #   - ChromaDB 以 server 模式运行（对应 .env 的 CHROMA_HOST/CHROMA_PORT），
 #     vector_search 与 memory_agent 均通过 HTTP client 访问
 #   - K8s 部署时 Pod 通过 host.minikube.internal 访问这两个服务
@@ -11,34 +11,29 @@
 name: deepsearch
 
 services:
-  mysql:
-    image: mysql:8.4
-    container_name: deepsearch-mysql
+  postgres:
+    image: postgres:16
+    container_name: deepsearch-postgres
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-root}
-      MYSQL_ROOT_HOST: "%"
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-deepsearch_db}
+      POSTGRES_USER: ${POSTGRES_USER:-root}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-root}
+      POSTGRES_DB: ${POSTGRES_DB:-deepsearch_db}
       TZ: Asia/Shanghai
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
-      - --default-time-zone=+08:00
-      - --sql-mode=TRADITIONAL
     ports:
-      # 写死 3307：避开 OJ-Ssystem 的 oj-mysql(3306)；
-      # 不用变量形式，防止 shell 环境里的 MYSQL_PORT 意外覆盖端口契约
-      - "3307:3306"
+      # 写死 5433：避开 OJ-Ssystem 的 oj-postgres(5432)；
+      # 不用变量形式，防止 shell 环境里的 POSTGRES_PORT 意外覆盖端口契约
+      - "5433:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./mysql/session.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./mysql/knowledge.sql:/docker-entrypoint-initdb.d/02-knowledge.sql:ro
-      - ./mysql/us_stock.sql:/docker-entrypoint-initdb.d/03-us-stock.sql:ro
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/session.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./postgres/knowledge.sql:/docker-entrypoint-initdb.d/02-knowledge.sql:ro
+      - ./postgres/us_stock.sql:/docker-entrypoint-initdb.d/03-us-stock.sql:ro
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent",
+          "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
         ]
       interval: 10s
       timeout: 5s
@@ -57,5 +52,5 @@ services:
       - chroma_data:/data
 
 volumes:
-  mysql_data:
+  postgres_data:
   chroma_data:

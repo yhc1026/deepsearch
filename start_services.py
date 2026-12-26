@@ -4,11 +4,11 @@ DeepSearch Agents 一键启动脚本 (单机多进程版)
 启动 6 个 HTTP Agent 服务 + 1 个常驻后台进程:
   - port 8000: 主智能体 (Orchestrator + Query Rewriter)
   - port 8001: 网络搜索智能体 (Tavily)
-  - port 8002: 数据库查询智能体 (MySQL)
+  - port 8002: 数据库查询智能体 (PostgreSQL)
   - port 8004: 向量检索智能体 (ChromaDB + OpenAI Embedding)
   - port 8005: 长期记忆智能体 (ChromaDB long_term_memory)
   - port 8006: 文档撰写智能体 (Markdown 生成 + PDF 转换)
-  - 无端口:   异步摘要智能体 (后台循环，扫描 MySQL 生成会话摘要)
+  - 无端口:   异步摘要智能体 (后台循环，扫描 PostgreSQL 生成会话摘要)
 
 使用方式:
   uv run python start_services.py              # 生产模式，无热重载

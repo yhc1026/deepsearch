@@ -333,7 +333,7 @@ def _extract_result_from_messages(messages: list) -> tuple[str, str, Optional[fl
             final_ai = str(msg.content)
             break
 
-    # 1. 子 agent 显式判定的 code 优先（MySQL/网络搜索靠 LLM 自判 HIT/MISS）
+    # 1. 子 agent 显式判定的 code 优先（PostgreSQL/网络搜索靠 LLM 自判 HIT/MISS）
     if final_ai:
         ai_code = extract_envelope_code(final_ai)
         if ai_code is not None:

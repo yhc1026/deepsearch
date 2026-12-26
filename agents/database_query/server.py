@@ -1,8 +1,8 @@
 """
 数据库查询智能体服务 (Port 8002)
 
-独立的 A2A Agent 服务，封装 MySQL 结构化数据查询能力。
-Agent 通过 mysql.connector 直连 MySQL 数据库，不再依赖独立的 MCP Server 中间层。
+独立的 A2A Agent 服务，封装 PostgreSQL 结构化数据查询能力。
+Agent 通过 psycopg 直连 PostgreSQL 数据库，不再依赖独立的 MCP Server 中间层。
 
 启动方式: uv run uvicorn agents.database_query.server:app --port 8002
 """
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 db_config = sub_agents_content["db"]
 
-# 直连 MySQL 的三个工具：发现表名 → 预览数据 → 执行自定义 SQL
+# 直连 PostgreSQL 的三个工具：发现表名 → 预览数据 → 执行自定义 SQL
 from agents.database_query.db_tools import execute_sql_query, get_table_data, list_sql_tables
 
 service = A2AAgentService(
@@ -35,10 +35,10 @@ service = A2AAgentService(
 
 @asynccontextmanager
 async def db_lifespan(app):
-    """FastAPI lifespan：初始化日志并创建直连 MySQL 的 Agent。"""
+    """FastAPI lifespan：初始化日志并创建直连 PostgreSQL 的 Agent。"""
     setup_logging(log_startup=False)
     service.create_agent()
-    logger.info("数据库查询智能体启动成功（直连 MySQL）")
+    logger.info("数据库查询智能体启动成功（直连 PostgreSQL）")
     yield
 
 

@@ -53,7 +53,7 @@ def setup_logging(level: int | str | None = None, log_startup: bool = True) -> N
         "httpx2",
         "httpcore",
         "openai",
-        "mysql.connector",
+        "psycopg",
     ):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
