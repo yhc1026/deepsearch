@@ -20,6 +20,7 @@ model = init_chat_model(
     api_key=os.getenv("API_KEY"),
     base_url=os.getenv("BASE_URL"),
     callbacks=[VisionCallbackHandler()],
+    streaming=True,
 )
 
 # 自定义 base_url 时 stream_usage 默认不会开启，显式打开，
