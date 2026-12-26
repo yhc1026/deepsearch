@@ -46,6 +46,7 @@ from a2a.utils.constants import PROTOCOL_VERSION_1_0, TransportProtocol
 from shared.llm import model
 from shared.logger import setup_logging
 from shared.agent_result import ERROR, HIT, MISS, extract_envelope_code, parse_result, parse_score
+from shared.observability import VisionToolHandler, attach_remote_context
 from shared.request_context import reset_request_metadata, set_request_metadata
 from shared.token_usage import add_usage, begin_request, get_usage, reset_request
 
@@ -75,6 +76,7 @@ class _A2AAgentExecutor(AgentExecutor):
 
         # 将 request metadata 注入请求级 ContextVar，供深层工具读取（如 user_id）
         meta_token = set_request_metadata(context.metadata)
+        trace_ctx = attach_remote_context(context.metadata)
         begin_request()
         score: Optional[float] = None
         try:
@@ -94,6 +96,7 @@ class _A2AAgentExecutor(AgentExecutor):
                                 config={
                                     "configurable": {"thread_id": f"{task_id}#{attempt}"},
                                     "recursion_limit": RECURSION_LIMIT,
+                                    "callbacks": [VisionToolHandler()],
                                 },
                             ),
                             timeout=TASK_TIMEOUT_SECONDS,
@@ -126,8 +129,9 @@ class _A2AAgentExecutor(AgentExecutor):
             )
             await event_queue.enqueue_event(message)
         finally:
-            reset_request_metadata(meta_token)
             reset_request()
+            trace_ctx.detach()
+            reset_request_metadata(meta_token)
 
     async def cancel(
         self, context: RequestContext, event_queue: EventQueue

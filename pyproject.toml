@@ -28,6 +28,9 @@ dependencies = [
     "aiosqlite>=0.22.1",
     "a2a-sdk>=1.1.2",
     "sse-starlette>=2.0.0",
+    "opentelemetry-api>=1.44.0",
+    "opentelemetry-sdk>=1.44.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.44.0",
 ]
 
 [project.optional-dependencies]
@@ -48,6 +51,10 @@ database-query = [
 vector-search = [
     "chromadb>=0.5.0",
 ]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
 
 [tool.uv]
 package = false

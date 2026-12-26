@@ -30,6 +30,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from shared.llm import model
+from shared.observability import last_llm_span_id, phase, report_plan, start_run
 from shared.token_usage import add_usage, begin_request, get_usage, reset_request
 
 logger = logging.getLogger(__name__)
@@ -140,6 +141,9 @@ async def run_deep_agent(task_query: str, session_id: str, user_id: int | None =
 
     # ---- 初始化本次请求的 token 累计器 ----
     begin_request()
+    run_handle = start_run(task_query, session_id, user_id=user_id, model=os.getenv("MODEL"))
+    run_status = "done"
+    run_error = ""
 
     # ---- 准备会话工作目录 ----
     session_dir = project_root_path / "output" / f"session_{session_id}"
@@ -252,9 +256,12 @@ async def run_deep_agent(task_query: str, session_id: str, user_id: int | None =
             )
         else:
             planner = Planner()
-            plan = await planner.plan(full_query)
+            with phase("planner"):
+                plan = await planner.plan(full_query)
 
         _print_plan(plan)
+        if plan.steps:
+            report_plan(plan, last_llm_span_id() if resume is None else None)
 
         monitor._emit(
             "plan_generated",
@@ -277,7 +284,8 @@ async def run_deep_agent(task_query: str, session_id: str, user_id: int | None =
         # 注意：必须用 full_query（含记忆召回/历史上下文），否则记忆命中时答案会被丢弃
         if not plan.steps:
             await checkpoint_store.clear(session_id)
-            last_result = await _chat_reply(full_query)
+            with phase("chat_reply"):
+                last_result = await _chat_reply(full_query)
             if last_result:
                 monitor.report_task_result(last_result)
             return last_result
@@ -291,13 +299,14 @@ async def run_deep_agent(task_query: str, session_id: str, user_id: int | None =
         # ================================================================
         print("\033[37m▶ Phase 2/3: 执行 — 按 DAG 拓扑顺序调用子 Agent\033[0m")
         executor = DAGExecutor()
-        results, result_scores = await executor.execute(
-            plan,
-            resume_state=resume_state,
-            on_batch_done=lambda results, codes, idx: checkpoint_store.save(
-                session_id, task_query, plan, results, codes, idx
-            ),
-        )
+        with phase("executor"):
+            results, result_scores = await executor.execute(
+                plan,
+                resume_state=resume_state,
+                on_batch_done=lambda results, codes, idx: checkpoint_store.save(
+                    session_id, task_query, plan, results, codes, idx
+                ),
+            )
 
         # 执行完成即清理断点：Phase 3 汇总失败无需重跑检索步骤
         await checkpoint_store.clear(session_id)
@@ -306,16 +315,20 @@ async def run_deep_agent(task_query: str, session_id: str, user_id: int | None =
         # Phase 3: 汇总
         # ================================================================
         print("\033[37m▶ Phase 3/3: 汇总 — 整合各子 Agent 结果，生成最终答案\033[0m")
-        last_result = await _synthesize(task_query, plan, results, result_scores)
+        with phase("synthesize"):
+            last_result = await _synthesize(task_query, plan, results, result_scores)
 
         if last_result:
             monitor.report_task_result(last_result)
 
     except asyncio.CancelledError:
+        run_status = "cancelled"
         last_result = "任务已取消"
         monitor.report_task_cancelled()
         raise
     except Exception as e:
+        run_status = "error"
+        run_error = str(e)
         last_result = f"执行异常：{e}"
         monitor._emit("error", f"主智能体执行异常：{str(e)}")
         raise
@@ -329,6 +342,13 @@ async def run_deep_agent(task_query: str, session_id: str, user_id: int | None =
                 f"输出 {usage['output_tokens']} / 总计 {usage['total_tokens']}",
                 usage,
             )
+        run_handle.finish(
+            status=run_status,
+            input_tokens=usage["input_tokens"],
+            output_tokens=usage["output_tokens"],
+            result_preview=last_result or "",
+            error=run_error,
+        )
 
         # ---- 收集会话产出文件 ----
         try:
