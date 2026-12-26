@@ -34,18 +34,18 @@ BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 # Tavily 搜索
 TAVILY_API_KEY=你的TAVILY_API_KEY
 
-# MySQL（docker compose up -d 后可用，宿主机端口 3307 避开 OJ 的 3306）
-MYSQL_USER=root
-MYSQL_PASSWORD=root
-MYSQL_DATABASE=deepsearch_db
-MYSQL_HOST=localhost
-MYSQL_PORT=3307
+# PostgreSQL（docker compose up -d 后可用，宿主机端口 5433 避开 OJ 的 5432）
+POSTGRES_USER=root
+POSTGRES_PASSWORD=root
+POSTGRES_DB=deepsearch_db
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5433
 ```
 
 ### 3. 启动基础设施
 
 ```bash
-# MySQL（业务数据库）+ ChromaDB（向量库 server 模式）
+# PostgreSQL（业务数据库）+ ChromaDB（向量库 server 模式）
 cd docker && docker compose up -d
 ```
 
@@ -105,14 +105,14 @@ deepsearch/
 ├── agents/
 │   ├── orchestrator/           # 主智能体（planner + executor + API server + A2A 客户端）
 │   ├── network_search/         # 网络搜索 Agent（Tavily）
-│   ├── database_query/         # 数据库查询 Agent（MySQL 直连）
+│   ├── database_query/         # 数据库查询 Agent（PostgreSQL 直连）
 │   ├── vector_search/          # 向量检索 Agent（ChromaDB 混合检索 + rerank）
 │   ├── memory_agent/           # 长期记忆 Agent（复用 vector_store）
 │   ├── document_writer/        # 文档撰写 Agent（Markdown / PDF）
 │   └── backend/
 │       └── summary_agent/      # 异步摘要 Agent（24h 循环，无 HTTP）
 ├── shared/                     # 公共基础库（llm / logger / monitor / A2A 基类）
-├── docker/                     # 宿主机中间件 compose（MySQL + ChromaDB）
+├── docker/                     # 宿主机中间件 compose（PostgreSQL + ChromaDB）
 ├── deploy/                     # 容器化部署（镜像冒烟 compose + K8s manifests）
 ├── frontend/                   # React 前端
 ├── start_services.py           # 单机一键启动所有 Agent 服务
@@ -144,4 +144,4 @@ CHROMA_HOST=<chroma地址> uv run uvicorn agents.vector_search.server:app --host
 
 ## K8s 容器化部署
 
-支持 minikube 容器化部署：中间件（MySQL + ChromaDB server）留在宿主机 docker compose，7 个 Agent 服务 + 前端全部进集群，镜像与 manifests 见 [`deploy/`](deploy/)，完整步骤见 [`deploy/k8s/README.md`](deploy/k8s/README.md)。
+支持 minikube 容器化部署：中间件（PostgreSQL + ChromaDB server）留在宿主机 docker compose，7 个 Agent 服务 + 前端全部进集群，镜像与 manifests 见 [`deploy/`](deploy/)，完整步骤见 [`deploy/k8s/README.md`](deploy/k8s/README.md)。

@@ -1,12 +1,12 @@
 # DeepSearch K8s 容器化部署
 
-部署模式与 OJ-Ssystem 一致：**中间件留在集群外宿主机**（docker compose 运行 MySQL 与 ChromaDB），**应用层全部进集群**（minikube 通过 `host.minikube.internal` 访问宿主机中间件）。
+部署模式与 OJ-Ssystem 一致：**中间件留在集群外宿主机**（docker compose 运行 PostgreSQL 与 ChromaDB），**应用层全部进集群**（minikube 通过 `host.minikube.internal` 访问宿主机中间件）。
 
 ## 架构总览
 
 ```
 宿主机 docker compose（docker/docker-compose.yaml）
-├── mysql:8.4              → 宿主机 3307（避开 OJ 的 oj-mysql 3306）
+├── postgres:16           → 宿主机 5433（避开 OJ 的 oj-postgres 5432）
 └── chromadb/chroma:1.5.9  → 宿主机 8001（server 模式）
 
 Namespace: deepsearch
@@ -21,7 +21,7 @@ Namespace: deepsearch
 └── Ingress deepsearch.local → frontend
 ```
 
-调用链：前端 → Ingress → frontend(nginx) → orchestrator → A2A 调用各子智能体；vector-search / memory-agent → 宿主机 ChromaDB；database-query → 宿主机 MySQL。
+调用链：前端 → Ingress → frontend(nginx) → orchestrator → A2A 调用各子智能体；vector-search / memory-agent → 宿主机 ChromaDB；database-query → 宿主机 PostgreSQL。
 
 ## 前置条件
 
@@ -37,7 +37,7 @@ Namespace: deepsearch
 cd docker && docker compose up -d
 ```
 
-MySQL 首次启动自动执行 `mysql/session.sql`（会话/鉴权 users/sessions/conversations）建库；ChromaDB 数据在 named volume `deepsearch_chroma_data` 中。
+PostgreSQL 首次启动自动执行 `postgres/session.sql`（会话/鉴权 users/sessions/conversations）建库；ChromaDB 数据在 named volume `deepsearch_chroma_data` 中。
 
 ### 2. 构建并导入镜像
 
@@ -98,7 +98,7 @@ curl http://deepsearch.local/api/...    # 前端登录/提交任务走通即全�
 
   （chroma server 就是持久化目录 + HTTP 壳，同版本族可直接继承；或用 `agents/vector_search/ingest_data.py` 重新入库）
 
-- **MySQL**：`docker/mysql/session.sql` 只在 named volume 首次初始化时执行；已有本地数据用 `mysqldump` 导出后导入新实例。
+- **PostgreSQL**：`docker/postgres/session.sql` 只在 named volume 首次初始化时执行；已有本地数据用 `pg_dump` 导出后导入新实例。
 
 ## 与单机部署的关系
 
@@ -109,11 +109,11 @@ curl http://deepsearch.local/api/...    # 前端登录/提交任务走通即全�
 | 子智能体地址 | localhost（代码默认值） | ConfigMap 注入 |
 | ChromaDB | 内嵌 PersistentClient | HTTP client → 宿主机 server |
 | 会话文件 | 项目根 output/updated | RWX PVC /data |
-| MySQL | localhost:3307 | host.minikube.internal:3307 |
+| PostgreSQL | localhost:5433 | host.minikube.internal:5433 |
 
 ## 已知限制
 
 - **orchestrator 单副本**：WebSocket 会话与 monitor 事件推送都在进程内，扩副本需先把推送链路改为 Redis pub/sub 或会话粘滞。
-- **host.minikube.internal 仅 minikube 有效**：换真实集群时把 `01-configmap.yaml` 的 `MYSQL_HOST`/`CHROMA_HOST` 改为实际地址（NodePort/LoadBalancer/内网 IP）。
+- **host.minikube.internal 仅 minikube 有效**：换真实集群时把 `01-configmap.yaml` 的 `POSTGRES_HOST`/`CHROMA_HOST` 改为实际地址（NodePort/LoadBalancer/内网 IP）。
 - **镜像构建**：`ghcr.io/astral-sh/uv:0.9` 拉取失败时改为本机 `uv --version` 对应的具体标签。
 - 可观测性（Prometheus/Grafana 对接 OJ 的 oj-prometheus）另行单独实施，不在本 manifests 范围内。

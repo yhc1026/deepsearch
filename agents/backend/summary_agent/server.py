@@ -11,7 +11,8 @@ import logging
 import os
 from pathlib import Path
 
-import mysql.connector
+import psycopg
+from psycopg.rows import dict_row
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage
 
@@ -34,18 +35,16 @@ SCAN_INTERVAL_SECONDS = 24 * 60 * 60
 
 def _get_db_config() -> dict:
     config = {
-        "host": os.getenv("MYSQL_HOST", "localhost"),
-        "port": int(os.getenv("MYSQL_PORT", "3306")),
-        "user": os.getenv("MYSQL_USER"),
-        "password": os.getenv("MYSQL_PASSWORD"),
-        "database": os.getenv("MYSQL_DATABASE"),
-        "charset": os.getenv("MYSQL_CHARSET", "utf8mb4"),
-        "collation": os.getenv("MYSQL_COLLATION", "utf8mb4_unicode_ci"),
+        "host": os.getenv("POSTGRES_HOST", "localhost"),
+        "port": int(os.getenv("POSTGRES_PORT", "5432")),
+        "user": os.getenv("POSTGRES_USER"),
+        "password": os.getenv("POSTGRES_PASSWORD"),
+        "dbname": os.getenv("POSTGRES_DB"),
         "autocommit": True,
-        "connection_timeout": int(os.getenv("MYSQL_CONNECTION_TIMEOUT", "10")),
+        "connect_timeout": int(os.getenv("POSTGRES_CONNECTION_TIMEOUT", "10")),
     }
     config = {k: v for k, v in config.items() if v is not None}
-    for key in ("user", "password", "database"):
+    for key in ("user", "password", "dbname"):
         if key not in config:
             raise ValueError(f"缺失数据库配置：{key}")
     return config
@@ -120,8 +119,8 @@ async def _process_session(db_config: dict, session: dict) -> int:
 
     logger.info(f"[{thread_id[:8]}] 会话有 {turn_count} 轮，需概括到第 {max_summarize_index} 轮")
 
-    with mysql.connector.connect(**db_config) as conn:
-        with conn.cursor(dictionary=True) as cur:
+    with psycopg.connect(**db_config) as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT id FROM sessions WHERE thread_id = %s", (thread_id,))
             srow = cur.fetchone()
             if not srow:
@@ -194,8 +193,8 @@ async def _run_loop() -> None:
 
     while True:
         try:
-            with mysql.connector.connect(**db_config) as conn:
-                with conn.cursor(dictionary=True) as cur:
+            with psycopg.connect(**db_config) as conn:
+                with conn.cursor(row_factory=dict_row) as cur:
                     cur.execute(
                         "SELECT id, thread_id, turn_count, context_summary, context_summary_count"
                         " FROM sessions WHERE turn_count > 3"

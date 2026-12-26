@@ -11,7 +11,7 @@
 import hashlib
 import secrets
 
-import mysql.connector
+import psycopg
 
 from agents.orchestrator.session_db import _get_db_config
 
@@ -48,16 +48,17 @@ def register(username: str, password: str) -> tuple[int, str] | None:
 
     config = _get_db_config()
     password_hash = _hash_password(password)
-    with mysql.connector.connect(**config) as conn:
+    with psycopg.connect(**config) as conn:
         with conn.cursor() as cur:
-            try:
-                cur.execute(
-                    "INSERT INTO users (username, password_hash) VALUES (%s, %s)",
-                    (username, password_hash),
-                )
-            except mysql.connector.IntegrityError:
+            cur.execute(
+                "INSERT INTO users (username, password_hash) VALUES (%s, %s)"
+                " ON CONFLICT (username) DO NOTHING RETURNING id",
+                (username, password_hash),
+            )
+            row = cur.fetchone()
+            if row is None:
                 return None
-            return cur.lastrowid, username
+            return row[0], username
 
 
 def login(username: str, password: str) -> tuple[int, str] | None:
@@ -67,7 +68,7 @@ def login(username: str, password: str) -> tuple[int, str] | None:
         return None
 
     config = _get_db_config()
-    with mysql.connector.connect(**config) as conn:
+    with psycopg.connect(**config) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT id, username, password_hash FROM users WHERE username = %s",
@@ -85,7 +86,7 @@ def login(username: str, password: str) -> tuple[int, str] | None:
 def user_exists(user_id: int) -> bool:
     """校验用户是否存在。"""
     config = _get_db_config()
-    with mysql.connector.connect(**config) as conn:
+    with psycopg.connect(**config) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT id FROM users WHERE id = %s", (user_id,))
             return cur.fetchone() is not None
