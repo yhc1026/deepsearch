@@ -33,7 +33,6 @@ class PlanStep(BaseModel):
     description: str = Field(description="本步骤要做什么，中文简述")
     query: str = Field(description="自包含的完整查询语句/操作指令")
     depends_on: list[str] = Field(default_factory=list, description="依赖的前置步骤 id 列表")
-    fallback_for: Optional[str] = Field(default=None, description="作为哪个步骤的兜底（仅在该步骤返回'匹配度过低'等失败结果时执行）")
 
 
 class Plan(BaseModel):
@@ -345,12 +344,7 @@ _DEFAULT_PLANNING_SYSTEM_PROMPT = """你是一个资深的任务规划专家。�
 
 5. **步骤数量**：简单任务 1-3 步，复杂任务 3-8 步。如果用户只是打招呼、闲聊、询问能力范围，不需要调用任何工具，返回空的 steps 列表即可。
 
-6. **知识库检索 + 强制兜底**：
-   - 任何使用 call_database_query 查询「百科类/知识类」信息（如模型技术原理、芯片工艺、人物背景等非结构化知识）的步骤，**必须**附带一个 fallback_for 指向它的 call_network_search 兜底步骤
-   - 兜底步骤的 depends_on 必须包含被兜底的步骤 id，query 中引用 {{被兜底步骤id}} 来知道搜索目标（但要忽略匹配度过低的文本，提取其中的实体名称自行搜索）
-   - 兜底步骤的 tool 统一用 call_network_search
-
-7. **允许在一个计划中多次调用同一个工具**，只要这些调用的目的不同。
+6. **允许在一个计划中多次调用同一个工具**，只要这些调用的目的不同。
 """
 
 _DEFAULT_EXAMPLES = [

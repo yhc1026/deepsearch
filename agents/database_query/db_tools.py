@@ -192,6 +192,34 @@ def execute_sql_query(query) -> str:
         return f"查询出现异常：{str(e)}"
 
 
+def get_schema() -> str:
+    """读取 public 下所有表的列结构，供 SQL 生成 prompt 使用。"""
+    config = get_db_config()
+    with psycopg.connect(**config) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT table_name, column_name, data_type FROM information_schema.columns "
+                "WHERE table_schema = 'public' ORDER BY table_name, ordinal_position"
+            )
+            rows = cursor.fetchall()
+    tables: dict[str, list[str]] = {}
+    for table_name, column_name, data_type in rows:
+        tables.setdefault(table_name, []).append(f"{column_name} {data_type}")
+    return "\n".join(f"- {name}({', '.join(cols)})" for name, cols in tables.items())
+
+
+def fetch_rows(sql: str) -> tuple[list[str], list[tuple]]:
+    """执行 SQL 并返回 (列名列表, 数据行)；异常由调用方处理。"""
+    config = get_db_config()
+    with psycopg.connect(**config) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(sql)
+            if not cursor.description:
+                return [], []
+            columns = [desc[0] for desc in cursor.description]
+            return columns, cursor.fetchall()
+
+
 if __name__ == "__main__":
     # 本地调试入口：直接运行本文件可验证 .env 中的 PostgreSQL 连接配置是否可用
     print(
