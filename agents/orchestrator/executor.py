@@ -27,8 +27,8 @@ from shared.llm import model
 from shared.token_usage import add_usage
 from agents.orchestrator.planner import Plan, PlanStep
 from shared.monitor import monitor
-from shared.agent_result import ERROR, HIT, needs_fallback, parse_result, parse_score
-from shared.observability import report_skipped_step, step_span
+from shared.agent_result import ERROR, needs_fallback, parse_result, parse_score
+from shared.observability import step_span
 
 # =============================================================================
 # 工具注册表
@@ -56,6 +56,9 @@ _A2A_TOOLS = {"call_network_search", "call_database_query", "call_vector_search"
 
 # A2A 文档交付工具：同样接收 {"query": query}，但 query 需携带完整上游数据，不做压缩重写
 _DELIVERY_TOOLS = {"call_document_writer"}
+
+# 兜底策略：主步骤返回 MISS/ERROR 时，执行器自动改调兜底工具（复用主步骤的最终 query）
+FALLBACK_POLICY = {"call_database_query": "call_network_search"}
 
 
 def _extract_template_step_ids(template: str) -> list[str]:
@@ -201,28 +204,7 @@ class DAGExecutor:
 
             active_steps: list[PlanStep] = []
             for step in batch:
-                if step.fallback_for:
-                    target_code = result_codes.get(step.fallback_for, ERROR)
-                    if not needs_fallback(target_code):
-                        logger.info(
-                            f"跳过兜底步骤 {step.id}（{step.fallback_for} code={target_code}）"
-                        )
-                        print(
-                            f"{WHITE}  ⊘ 跳过 {step.tool} — {step.description}"
-                            f"（{step.fallback_for} code={target_code}）{RESET}"
-                        )
-                        results[step.id] = (
-                            f"[已跳过] 上游步骤 {step.fallback_for} 已命中(HIT)，无需兜底"
-                        )
-                        result_codes[step.id] = HIT
-                        report_skipped_step(step, batch_idx)
-                        continue
-                    print(
-                        f"{WHITE}  → 调用 {step.tool} — {step.description}"
-                        f" [兜底: {step.fallback_for} code={target_code}]{RESET}"
-                    )
-                else:
-                    print(f"{WHITE}  → 调用 {step.tool} — {step.description}{RESET}")
+                print(f"{WHITE}  → 调用 {step.tool} — {step.description}{RESET}")
                 active_steps.append(step)
 
             if not active_steps:
@@ -334,6 +316,19 @@ class DAGExecutor:
 
             raw = str(result) if result else ""
             code, _ = parse_result(raw)
+
+            # 兜底策略在 executor 侧统一处理：主步骤 MISS/ERROR 时改调兜底工具，结果回写到本步骤
+            fallback_tool_name = FALLBACK_POLICY.get(step.tool)
+            if needs_fallback(code) and fallback_tool_name:
+                fallback_tool = self._registry.get(fallback_tool_name)
+                if fallback_tool is not None:
+                    print(f"{WHITE}  ↪ {step.tool} 未命中({code})，兜底调用 {fallback_tool_name}{RESET}")
+                    fb_result = await fallback_tool.ainvoke({"query": query})
+                    fb_raw = str(fb_result) if fb_result else ""
+                    if fb_raw:
+                        raw = fb_raw
+                        code, _ = parse_result(raw)
+
             span.set_attribute("vision.result_code", code)
             return raw
 

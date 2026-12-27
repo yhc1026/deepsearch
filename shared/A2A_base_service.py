@@ -80,7 +80,21 @@ class _A2AAgentExecutor(AgentExecutor):
         begin_request()
         score: Optional[float] = None
         try:
-            if self._service.agent is None:
+            if self._service.handler is not None:
+                # 固定流程服务：不走 DeepAgent，直接执行 handler 并解析其返回的信封
+                try:
+                    raw = await asyncio.wait_for(
+                        self._service.handler(query), timeout=TASK_TIMEOUT_SECONDS
+                    )
+                    result_code, content = parse_result(raw)
+                    score = parse_score(raw)
+                except asyncio.TimeoutError:
+                    result_code = ERROR
+                    content = f"任务执行超时（>{TASK_TIMEOUT_SECONDS}s）"
+                except Exception as e:  # noqa: BLE001
+                    result_code = ERROR
+                    content = str(e)
+            elif self._service.agent is None:
                 result_code, content = ERROR, "Agent 尚未初始化完成，请稍后重试"
             else:
                 result_code, content, score = ERROR, "Agent 未执行", None
@@ -170,6 +184,7 @@ class A2AAgentService:
         system_prompt: str,
         skills_dir: Optional[str] = None,
         base_url: Optional[str] = None,
+        handler: Any = None,
     ):
         self.name = name
         self.description = description
@@ -177,6 +192,8 @@ class A2AAgentService:
         self.system_prompt = system_prompt
         self.skills_dir = skills_dir
         self.base_url = base_url
+        # 固定流程服务：async (query: str) -> 信封 JSON 字符串；提供后不再创建 DeepAgent
+        self.handler = handler
         self.agent: Any = None
         self.checkpointer: Any = None
 
@@ -185,6 +202,8 @@ class A2AAgentService:
 
         首次调用时创建新的 InMemorySaver；后续调用 recreate_agent() 时复用。
         """
+        if self.handler is not None:
+            return
         if self.skills_dir:
             skills = [self.skills_dir]
         else:

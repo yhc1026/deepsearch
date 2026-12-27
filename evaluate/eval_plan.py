@@ -9,7 +9,7 @@ DAG Plan 评测脚本（v1：确定性四层，无需对齐、无需 LLM judge�
 2. 每个 gold step 的工具方向被覆盖（tool 或 tool_alt 出现在 pred 工具集）
 3. 没有多余工具（pred 里没有 gold 未认可的工具）
 4. step 数落在 gold [min_steps, max_steps] 带宽内
-5. kind=fallback 的样本，pred 需含 fallback_for 非空的兜底步骤
+5. 兜底策略已移到 executor，planner 不再输出兜底步骤
 
 用法:
     uv run python evaluate/eval_plan.py --data evaluate/data/tasks_dag.jsonl
@@ -114,8 +114,6 @@ async def eval_one(planner: Planner, row: dict) -> dict:
     f1, prec, rec = tool_f1(gold_steps, pred_steps)
 
     fallback_ok = None
-    if kind == "fallback":
-        fallback_ok = valid and any(s.fallback_for for s in pred_steps)
 
     missing = _missing_dirs(gold_steps, pred_steps) if valid else []
     extra = _extra_tools(gold_steps, pred_steps) if valid else []
@@ -145,7 +143,7 @@ async def eval_one(planner: Planner, row: dict) -> dict:
         "granularity_ok": granularity_ok,
         "fallback_ok": fallback_ok,
         "gold_tools": [_abbrev(s["tool"]) + ("*" if s.get("fallback_for") else "") for s in gold_steps],
-        "pred_tools": [_abbrev(s.tool) + ("*" if s.fallback_for else "") for s in pred_steps],
+        "pred_tools": [_abbrev(s.tool) for s in pred_steps],
         "band": band,
         "n_pred": n_pred,
         "f1": f1,
