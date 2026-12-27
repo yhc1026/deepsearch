@@ -58,6 +58,9 @@ speed-measure-plugin*.json
 .mypy_cache/
 .ruff_cache/
 *.log
+# 启动脚本运行时目录（进程 PID / 运行日志）
+.run/
+.logs/
 /.sass-cache
 /connect.lock
 /coverage
