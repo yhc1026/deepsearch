@@ -7,7 +7,7 @@ metadata:
   namespace: deepsearch
 data:
   # ── LLM 配置（非敏感部分，对应 shared/llm.py）────────────────
-  MODEL: "deepseek-v4-pro"
+  MODEL: "deepseek-v4.1-flash"
   BASE_URL: "https://api.deepseek.com"
 
   # ── Embedding（阿里百炼，Key 在 Secret 中；独立于 LLM 的 DeepSeek）
